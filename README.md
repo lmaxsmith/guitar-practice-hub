@@ -1,10 +1,10 @@
 # Guitar practice hub
 
-A guitar fundamentals course and the web app that runs it. Open it on your phone or computer and it tells you today's homework: a few drills, then a game. You mark each one *nailed / OK / struggled* (plus a tempo or count), and a spaced-repetition scheduler decides what comes back and when.
+A guitar fundamentals course and the web app that runs it. Every skill is scored on its own (G on the low E string, the C–G change, I–IV–V in E♭), and each day's session is generated from those scores: the most common skills you haven't settled yet, with new ones added only as earlier ones stick. See [docs/design.md](docs/design.md).
 
-It's built for one player on a home network: it runs on one always-on computer, and every phone and laptop in the house uses it in a browser. No accounts, no cloud, no dependencies beyond Node.js.
+The app runs entirely in the browser. Run it on your own computer with `./start.sh` (any phone on the home network can use it), or publish `public/` + `curriculum/` as a claude.ai artifact, where a private database stores the log.
 
-**Round 1** is a ~12-week course on the things players pick up from lessons, covers and jamming: progressions as numbers, movable chord shapes, a stock of rhythm patterns and riffs, feel and odd meters, and the minor pentatonic. Week 1 is fully written. Weeks 2–12 are outlined and get filled in as the course goes.
+**Round 1** is a ~12-week course on what players pick up from lessons, covers and jamming: the neck map, movable chord shapes, common changes and progressions in every key, rhythm feels and odd meters, and the minor pentatonic.
 
 ## Quick start
 
@@ -57,35 +57,31 @@ The repo holds nothing personal, so it can be public. `.gitignore` enforces the 
 
 ## Using it
 
-- **Today** is the session. Daily sessions are ~20 minutes: drills in two interleaved rounds, then a game. Weekends are an hour: review, applying the week's material, the bass-riff game, listening, and the monthly recording.
-- **Mark everything.** *Nailed* sends an item further out; *OK* keeps its interval; *Struggled* brings it back tomorrow. Put the tempo or count in the box first; it's how progress is tracked.
-- **The timer** logs session minutes, or type them in.
-- **Games** open full screen with a click and a bass note on each change. Chord names stay hidden until you reveal them; working them out from the numbers is the point.
-- **Plan** shows the whole course; **History** shows minutes by week, every item's box and tempo trend, and each day's marks.
-- **Settings** changes the schedule, the spaced-repetition intervals and the catch-up rule. Changes apply to history too, since everything is recomputed from the log.
-
-Missed a day? Nothing breaks. See [docs/design.md](docs/design.md) for the catch-up rule.
+- **Today** is the session, about 20 minutes: note finder, chord changes, a technique drill, chord finder, a scale, then the key-caller game. Weekends run longer and add the bass-riff game and, once a month, a recording.
+- **★ marks a skill that's new today.** The rest are skills you've started, weighted toward the common ones you haven't settled.
+- **Note and chord finder:** a count to find it with the string lit up, then a count showing the answer. Tap *Missed it* when you didn't get there; fix any call at the end before saving.
+- **Any underlined chord, scale or term** opens its diagram or definition. **Reference** has them all.
+- **Progress** shows every skill: a heatmap of the neck, chord shapes by root, your slowest chords, progressions by key, tempos.
+- **Plan** shows what each week unlocks. A week only counts once it has 3 practice days, so missed weeks pause the plan instead of breaking it.
 
 ## The curriculum is data
 
 Everything the course contains is JSON in `curriculum/`:
 
-- `items.json`: drills and games: instructions, what to measure, tempo targets, which on-page tool to use, video links.
-- `plan.json`: weeks → lesson slots → which items each slot introduces, weekend templates, songs and listening.
-- `progressions.json`: progressions the key-caller game can call.
+- `catalog.json`: chord voicings (as fret arrays), movable shapes, progressions, scales, drills, glossary terms, and the weights that say how common each thing is.
+- `plan.json`: weeks: what each unlocks, how the daily minutes split, songs and listening; how many new skills each family takes at once.
 
-Edit, then restart the hub (or `curl -X POST localhost:5150/api/reload`). The server refuses to start if the curriculum references something that doesn't exist, and says what. You can add items at any time; your log keeps working.
+Edit and reload the page. Skills are generated from the catalog, and your log keeps working when you add to it.
 
 Song links are names and links only. The audio is fetched and stem-split locally (for example with a stem splitter) into `media/`, which is never committed.
 
 ## Development
 
 ```bash
-npm test             # scheduler tests + a missed-days simulation
-npm run check-links  # confirm every curriculum link is live (needs internet)
+npm test   # skill model and generator tests + a 3-week simulation
 ```
 
-No build step and no dependencies. Server: `server/` (Node `http`). Front end: `public/` (plain ES modules). Design notes: [docs/design.md](docs/design.md).
+No build step and no dependencies. Front end and all logic: `public/` (plain ES modules). Server: `server/` (static files + a JSON log). Design: [docs/design.md](docs/design.md).
 
 ## License
 

@@ -1,121 +1,95 @@
-# Design notes
+# Design: per-skill scoring and the session generator (v2)
 
-How the hub decides what you practise, and why. Parameters live in `config/defaults.json`; personal overrides go in `data/settings.json` through the Settings page.
+v1 scheduled whole drills ("one-minute changes: ok"). That can't tell G–C from Am–Em, or G on the low E string from G on the A string. v2 scores the smallest useful unit, a **skill**, and builds each day's session from those scores with plain code (no LLM at run time).
 
-## Architecture
+## 1. Skills
 
-```
-curriculum/*.json ─┐
-config/defaults.json ─┼─> scheduler (pure functions) ─> /api/today, /api/history ─> browser
-data/log.jsonl ────┘            ▲
-data/settings.json ─────────────┘
-```
+Generated from `curriculum/catalog.json` by `public/lib/skills.js`. Every skill has a family, tags (for the plan's unlocks), a **priority** (how common it is in real music, 0..1 within its family) and a scoring kind.
 
-- **The log is the only state.** `data/log.jsonl` is append-only events. Item boxes, due dates, plan position, the end date: all are rebuilt by replaying the log on every request. A few hundred events a month replay in milliseconds.
-- Consequences: changing a parameter re-plans history consistently; a half-written line is skipped, not fatal; backup is copying one folder.
-- **Storage is one interface** (`server/store.js`: `readEvents`, `append`, `readSettings`, `writeSettings`). SQLite or cloud storage later means replacing that file. Multi-user hosting would add a user id to each call; nothing else assumes a single player.
+| Family | Skill id | Count | Priority from | Kind |
+|---|---|---|---|---|
+| notes | `note:G@6` (G on the low E string) | 72 | note weight × string weight; open-string notes ×0.3; lower fret breaks ties | hit |
+| chords | `chord:G/E` (G, E-shape barre), `chord:C5/5` | 72 | key weight of the root × shape weight; 12th-fret roots ×0.4 | hit |
+| changes | `change:C/open~G/open` | ~40 | how often the pair is adjacent in the common progressions in the common open-chord keys | value (changes/min ÷ 100) |
+| progs | `prog:I-IV-V-I@Eb` | 96 | progression weight × key weight | hit |
+| tech, scales | `tech:downstroke-8ths`, `scale:minpent-1` | 7 | set by hand | rated (½ self-mark + ½ tempo ÷ target) |
+| apply | `apply:bass-riff`, `apply:monthly-recording` | 2 | – | value / rated |
 
-### Events
+The weights live in the catalog, so "what's common" is data to argue with, not code. The change-pair priority is computed: for each progression and key in `pairKeys`, every adjacent pair of open chords (counted once per progression and key) adds `progressionWeight × keyWeight`. That puts C–G, D–G, A–D and A–E on top, and the seventh-chord pairs unlock with the 12-bar in week 4.
 
-```json
-{"t":"…","type":"session","date":"2026-12-16","kind":"daily","slots":[1]}
-{"t":"…","type":"mark","date":"2026-12-16","item":"shape-e-barre","mark":"ok","value":65}
-{"t":"…","type":"session","date":"2026-12-16","minutes":22}
-{"t":"…","type":"unmark","date":"2026-12-16","item":"shape-e-barre"}
-```
+Voicings are explicit: every chord a drill names resolves to one fret array (`G/open` = 320003; `G/rock` = 320033; `A5/open` = x022xx). Every chord, scale and term in the text is a chip that opens its diagram or definition.
 
-- `date` is the player's local calendar day (sent by the browser), `t` is wall-clock time for ordering.
-- A session's `kind` and `slots` are fixed by its first event of the day, so reloading the page never changes what today serves.
-- Re-marking an item the same day replaces the earlier mark; `unmark` removes it.
+## 2. Scoring
 
-## 1. Spaced repetition: Leitner boxes
-
-**Choice: Leitner boxes, not SM-2.**
-
-| | Leitner | SM-2 (Anki-style) |
-|---|---|---|
-| State per item | one box number | ease factor + interval + reps |
-| Fit to 3 self-marks | direct: up / stay / down | needs a 0–5 grade, mapped |
-| Tuning | one list of intervals | ease bounds, ease deltas, multipliers |
-| Explainable at a glance | "box 3 = every 7 days" | "interval × 2.36" |
-| Adapts per item | coarse | fine |
-
-The fine per-item adaptation SM-2 offers pays off with thousands of flashcards over years. This is ~40 items over 12 weeks, marked by feel, where the marks are noisy. Leitner's coarseness is a feature: easy to read in History, easy to tune in Settings. If the data later shows items bunching up, an ease factor can be added per item without changing the log.
-
-**Rules** (`spacedRepetition` in config):
+Each observation becomes `s` in [0,1]:
 
 ```
-intervalsDays = [1, 1, 3, 7, 14, 30]       # index = box; box 0 = consolidation
-
-on mark(item, m):
-  if first mark and item came from a baseline slot:
-      box = baselineEntryBox[m]              # nailed 2, ok 1, struggled 0
-  elif box == 0 and item consolidates:       # new motor skill
-      if reps >= consolidationSessions (3):
-          box = {nailed: 2, ok: 1, struggled: 0}[m]   # struggled = keep consolidating
-  elif m == nailed:    box = min(box + 1, 5)
-  elif m == ok:        box = max(box, 1)
-  else (struggled):    box = 1               # back tomorrow
-  due = date + intervalsDays[box]
+hit:    got = 1, missed = 0
+value:  min(1, measured / target)
+rated:  0.5 × {nailed 1, ok 0.6, struggled 0.2} + 0.5 × min(1, tempo / target)
 ```
 
-- **Consolidation:** a new chord shape or riff comes back every session for its first 3 sessions before spacing starts. Hands need that more than flashcard facts do. Items with `"consolidate": false` (the weekend games, the monthly recording) skip it.
-- **Baseline slots** (week 1, days 1–2) measure what's already in your hands. Nailing something there puts it straight into box 2, so known material doesn't eat daily time.
-- **Tempo:** the suggested value for today is the last logged value, +1 step after *nailed*, −1 step after *struggled*, capped at the target.
-
-## 2. Interleaving
-
-Each daily session has a drill budget (`dailyMinutes − gameMinutes`, 20 − 5 = 15). It fills in this order:
-
-1. **New** items from today's lesson slot(s), at their full minutes.
-2. **Consolidating** items (box 0), 2 min each.
-3. **Due reviews**, most overdue first (overdue days ÷ interval), 2 min each. Whatever doesn't fit stays due and gets priority next time.
-
-The list is then reordered so neighbours differ in category (shapes, rhythm, scales, …), and the page asks for **two rounds**: down the list once, then again. That's interleaving by design: more switching, less blocking. It feels harder, and it sticks better. Switching fast is also the jam skill itself.
-
-Every daily session ends with **one game**: a new one if today's lesson introduces one, otherwise the most overdue, otherwise the most recent. Games are scheduled with the same boxes.
-
-## 3. The plan and catching up
-
-The course is a list of **lesson slots** (12 weeks × 5 = 60). Each slot introduces a few items. One slot is expected per **lesson day** (Mon–Fri by default); weekends run the weekend template and don't introduce new material.
+Per skill, `m` is an exponentially weighted average of `s` (α = 0.35 for hits, 0.5 for the rest), so recent sessions count most.
 
 ```
-expected  = lesson days elapsed since day one − offset
-pointer   = highest slot actually served
-behind    = expected − pointer
-end date  = the (60 + offset)-th lesson day from day one
+status = new        no observations
+       | mastered   m ≥ 0.92 on 3+ different days
+       | solid      m ≥ 0.80, 3+ observations (2+ for value/rated), on 2+ different days
+       | learning   otherwise
 ```
 
-**The catch-up rule is a first draft** and it's meant to be tuned through use. Three modes, all in Settings:
+The day count matters: one great session can't settle a skill; it has to survive a night's sleep.
 
-| Mode | When you miss days | Pro | Con |
-|---|---|---|---|
-| **extend** | every missed lesson day pushes the end date one lesson day | sessions never get heavier | the end date drifts every busy week |
-| **compress** | the end date never moves; sessions double up on lessons until caught up | a fixed deadline | after a lost week, many heavy sessions in a row, or (with the caps) you never catch up |
-| **hybrid** (default) | up to `compressMaxDays` (2) behind: double up; beyond that, the excess pushes the end date | a missed day or two costs nothing; a lost week costs a week | two knobs to understand |
+## 3. The generator (`public/lib/generator.js`)
 
-How compression works: when behind, a session serves up to `maxSlotsPerSession` (2) lessons, but only adds the second if the total new items stay within `maxNewItemsPerSession` (3). New items you skip carry over to the next session. Nothing is lost, only delayed.
+```
+states  = replay(log, before = today)            # frozen for the day: reloading never reshuffles
+week    = 1 + completed calendar weeks with ≥ 3 practice days
+pool[F] = skills of family F whose tags the plan has unlocked by `week`
 
-Worked example (hybrid, the defaults): miss Mon–Fri of one week. After Wednesday you're 3 behind, over the limit of 2, so the end date moves 1 day; Thursday and Friday move it 2 more. You return 2 behind, and the next two sessions each serve two lessons. Net: the end date moved 3 lesson days and you're back on pace by Tuesday. `npm test` runs this exact case plus a holiday simulation.
+for F in [notes, changes, tech, chords, scales, progs]:          # interleaved order
+    introduced = pool[F] with observations
+    learning   = introduced with status 'learning'
+    fresh      = next skills of pool[F] by priority, while |learning| + |fresh| < capacity[F]
+    active     = introduced + fresh
+    weight(a)  = priority(a) × (need(a) + 0.05) × (1.3 if fresh)
+    need(a)    = 0.8 × (1 − m) + 0.2 × min(1, daysSince / interval(m)) + overdue bonus
+    interval   = 1, 2, 4, 8, 16 days as m passes 0.6, 0.8, 0.9, 0.95
 
-**Open questions to watch in use:**
+    notes, chords: N calls = minutes × 60 / 8, weighted sample of active, every fresh skill twice, no immediate repeats
+    progs:         ~6 rounds, weighted, every fresh skill once
+    changes:       top ⌈minutes / 1.2⌉ pairs by weight
+    tech, scales:  top drill(s) by weight
+weekend: the same blocks × 1.5, plus the bass-riff game and (once a month) the recording
+```
 
-- Is doubling up actually doable in 20 minutes, or should a catch-up session drop reviews instead?
-- Should a weekend session be able to count as a lesson when you're behind? (Today it can: "do a regular session instead".)
-- Planned absences: a "pause from/to" setting would avoid the hub treating a known trip as missed days. Not built.
-- Is lesson-day granularity right, or should the plan be by week (introduce the week's items whenever you're there)?
+**Capacity is the "home row".** Notes start with six: G, A, C, D on the low E string and C, D on the A string. A new one joins only when one of those settles. Same for chord shapes (4), changes (4), keys in the key caller (5). Capacity is tunable in Settings.
 
-## 4. Games
+**The catch-up rule from v1 is gone.** The plan only steers (which families unlock, how the minutes split); the scores decide what you practise. A missed day just means the priority list advances later, and a missed week doesn't count toward the plan's weeks. Nothing is "behind".
 
-- **Key caller:** random key (never the same twice in a row), random progression from the item's list, count-in, click, and a bass root on the strong beats so you can hear the change. Chord names are hidden until revealed. Settings per run: tempo, bars per chord, rounds, meter (4/4, 6/8, 5/4, 3/4), bass on/off, power-chord naming, shorter gaps between rounds.
-- **Note / chord caller:** a note, chord or power chord per bar on given strings; the previous answer's fret is shown under the next call, so mistakes get corrected immediately.
-- **Bass-riff game:** a 5-minute timer and a count of distinct parts; the loop itself runs in REAPER or on a looper pedal.
+## 4. Exercises
 
-v1 doesn't listen to the playing. Machine judging (pitch detection, reaction time) would slot in as a different runner that pre-fills the mark.
+- **Note finder / chord finder:** N beats to find it with the string lit up on a fretboard, then N beats showing the answer (dot on the fret, plus the chord box for chords). Different click sound for the two phases. "Missed it" toggles the current call; at the end, every call is listed for correction, then saved per skill.
+- **Key caller:** rounds drawn from the active progression × key skills; count-in, bass root on the changes, chord names hidden. Per-round got/missed.
+- **Changes:** each pair shown as two chord boxes, a 60-second timer, a count per pair.
+- **Drills:** the exact shapes as chord boxes (or the scale on a fretboard), steps with chips, a metronome, a tempo and a self-mark.
 
-## 5. What's next
+## 5. Storage (`public/lib/storage.js`)
 
-1. Write weeks 2–12 as items + slots (outline is in `curriculum/plan.json`), with verified video and song links.
-2. Run `npm run check-links` on the host machine and fix anything dead.
-3. Tune the catch-up rule after the holidays (weeks 2–3) give it a real test.
-4. Optional: planned pauses; per-item ease factors if Leitner proves too coarse; an export of the log to CSV.
+The app runs entirely in the browser; storage is one interface (`load`, `append`, `saveSettings`, `subscribe`) with three backends:
+
+| Where it runs | Storage |
+|---|---|
+| claude.ai artifact | the artifact's private database: `days/<date>_<pageLoad>` documents holding that load's events (no two devices write the same document), `settings/main`; both owner-only |
+| `./start.sh` on a home computer | the hub server's API → `data/log.jsonl` and `data/settings.json` (git-ignored) |
+| anything else | this browser's localStorage, with a warning |
+
+An event is `{t, date, block, ex, obs: [{a: skillId, s | v | r}], …}`. Everything else is recomputed from the log.
+
+## 6. Open questions
+
+- **Listening to the playing** would make the note finder self-grading. Artifacts can't use the microphone, so it would only work in the self-hosted version.
+- **Targets:** 100 changes/min for open-chord pairs is a guess calibrated on one evening's numbers (70–117). Tune `targets.changes`.
+- **Self-marking honesty:** default is "got it" unless you tap "Missed it". If that inflates scores, flip the default.
+- **Not yet in the catalog:** triads/CAGED (week 8), more scale positions, barre-chord changes, arpeggios. Each is a catalog entry plus a tag in the plan.
+- **Weights** are judgment calls. Edit them, and the order of everything changes with no code change.
