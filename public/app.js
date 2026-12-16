@@ -277,7 +277,7 @@ function viewProgress() {
     h('tbody', {}, ...shapes.map(([tag, key, label]) => h('tr', {}, h('td', {}, label), ...Array.from({ length: 12 }, (_, root) => {
       const v = [...S.cat.voicings.values()].find((x) => x.shapeTag === `chords:${tag}` && x.root === root);
       const st = v && stOf(`chord:${v.id}`);
-      return h('td', { class: 'cell', style: `background:${heatColor(st ? st.m : null)}`, title: v ? `${v.name} ${v.label}: ${st ? pct(st.m) : 'not started'}` : '' }, st ? pct(st.m) : '');
+      return h('td', { class: st ? 'cell' : 'cell none', style: `background:${heatColor(st ? st.m : null)}`, title: v ? `${v.name} ${v.label}: ${st ? pct(st.m) : 'not started'}` : '' }, st ? pct(st.m) : v ? v.name : '');
     }))))));
 
   // changes
@@ -296,7 +296,7 @@ function viewProgress() {
       const names = prog.mode === 'minor' ? T.MINOR_NAMES : T.MAJOR_NAMES;
       return h('tr', {}, h('td', {}, prog.name), ...Array.from({ length: 12 }, (_, k) => {
         const st = stOf(`prog:${pid}@${names[k]}`);
-        return h('td', { class: 'cell', style: `background:${heatColor(st ? st.m : null)}`, title: st ? `${pct(st.m)} over ${st.n} rounds` : 'not started' }, st ? pct(st.m) : '');
+        return h('td', { class: st ? 'cell' : 'cell none', style: `background:${heatColor(st ? st.m : null)}`, title: st ? `${pct(st.m)} over ${st.n} rounds` : 'not started' }, st ? pct(st.m) : '·');
       }));
     }))));
 
@@ -324,16 +324,22 @@ function viewProgress() {
     h('section', { class: 'card' }, h('h2', {}, 'Overview'),
       table(['Family', 'Learning', 'Solid', 'Mastered', 'Top 20 settled'], [
         famRow('notes', 'Notes'), famRow('chords', 'Chord shapes'), famRow('changes', 'Changes'), famRow('progs', 'Progressions × keys'), famRow('tech', 'Technique'), famRow('grips', 'Progression grips'), famRow('scales', 'Scales'), famRow('songs', 'Songs')])),
-    h('section', { class: 'card' }, h('h2', {}, 'Notes on the neck'), h('div', { class: 'neck' }, fretboard({ from: 0, to: 12, heat: noteHeat }))),
-    h('section', { class: 'card' }, h('h2', {}, 'Chord shapes by root'), chordGrid),
+    h('section', { class: 'card' }, h('h2', {}, 'Notes on the neck'), h('div', { class: 'neck' }, fretboard({ from: 0, to: 12, heat: noteHeat })), legend('the note finder')),
+    h('section', { class: 'card' }, h('h2', {}, 'Chord shapes by root'), chordGrid, legend('the chord finder')),
     h('section', { class: 'card' }, h('h2', {}, 'Chord changes'),
       roll.length ? h('p', {}, h('strong', {}, 'Slowest chords: '), roll.slice(0, 3).map((r) => `${S.cat.voicings.get(r.voicing).name} (avg ${Math.round(r.avg)}/min over ${r.values.length} pair${r.values.length > 1 ? 's' : ''})`).join(' · ')) : null,
       table(['Pair', 'Last', 'Best', 'Fluent', 'Status'], changeRows)),
-    h('section', { class: 'card' }, h('h2', {}, 'Key caller: progressions × keys'), keyGrid),
+    h('section', { class: 'card' }, h('h2', {}, 'Key caller: progressions × keys'), keyGrid, legend('the key caller')),
     h('section', { class: 'card' }, h('h2', {}, 'Technique, grips, scales and songs'), table(['Drill', 'Last', 'Best', 'Goal', 'Last mark', 'Next due'], drillRows)),
     h('section', { class: 'card' }, h('h2', {}, 'Time'), table(['Week of', 'Days practised', 'Minutes logged'],
       [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, w.minutes))))),
   );
+}
+
+function legend(source) {
+  const sw = (v, label) => h('span', { class: 'lg' }, h('span', { class: 'sw', style: `background:${heatColor(v)}` }), label);
+  return h('div', { class: 'legend' }, sw(null, 'not started'), sw(0.1, 'struggling'), sw(0.65, 'learning'), sw(0.86, 'solid'), sw(1, 'mastered'),
+    h('span', { class: 'muted' }, `Fills in as you do ${source}.`));
 }
 
 // -------------------------------------------------------------- reference ---

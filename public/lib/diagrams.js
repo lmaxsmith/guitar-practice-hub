@@ -99,19 +99,6 @@ export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat
     if (labels && f + 1 <= to && f + 1 >= 1) el.append(svg('text', { x: fx(f + 1), y: H - 6, 'text-anchor': 'middle', class: 'fb-num' }, f + 1));
   }
 
-  if (heat) {
-    for (let s = 1; s <= 6; s++) {
-      for (let f = from; f <= to; f++) {
-        const h = heat(s, f);
-        if (!h) continue;
-        const r = svg('rect', { x: fx(f) - 21, y: sy(s) - 11, width: 42, height: 22, rx: 5, class: 'fb-heat', style: `fill:${heatColor(h.v)}` });
-        r.append(svg('title', {}, h.title || ''));
-        el.append(r);
-        el.append(svg('text', { x: fx(f), y: sy(s) + 4.5, 'text-anchor': 'middle', class: 'fb-heat-label' }, h.label));
-      }
-    }
-  }
-
   for (let s = 1; s <= 6; s++) {
     const on = highlight === s;
     el.append(svg('line', { x1: from === 0 ? 4 : left, y1: sy(s), x2: W - 10, y2: sy(s),
@@ -120,6 +107,21 @@ export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat
   if (highlight) {
     el.append(svg('text', { x: 3, y: sy(highlight) - 8, class: 'fb-strlabel' }, T.STRING_NAME[highlight]));
   }
+
+  // heat cells sit on top of the strings so their labels stay readable
+  if (heat) {
+    for (let s = 1; s <= 6; s++) {
+      for (let f = from; f <= to; f++) {
+        const h = heat(s, f);
+        if (!h) continue;
+        const r = svg('rect', { x: fx(f) - 21, y: sy(s) - 11, width: 42, height: 22, rx: 5, class: 'fb-heat', style: `fill:${heatColor(h.v)}` });
+        r.append(svg('title', {}, h.title || ''));
+        el.append(r);
+        el.append(svg('text', { x: fx(f), y: sy(s) + 4.5, 'text-anchor': 'middle', class: h.v == null ? 'fb-heat-label none' : 'fb-heat-label' }, h.label));
+      }
+    }
+  }
+
 
   for (const d of dots) {
     el.append(svg('circle', { cx: fx(d.fret), cy: sy(d.string), r: 12.5, class: `fb-dot ${d.cls || ''}` }));
@@ -130,9 +132,11 @@ export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat
 
 export function heatColor(v) {
   if (v == null) return 'var(--heat-none)';
-  // struggling red -> amber -> green
-  const hue = Math.round(8 + v * 120);
-  return `hsl(${hue} 60% 46%)`;
+  // struggling red -> amber -> green -> deep green, so solid and mastered differ
+  if (v < 0.6) return `hsl(${Math.round(8 + (v / 0.6) * 30)} 62% 48%)`;
+  if (v < 0.85) return `hsl(${Math.round(38 + ((v - 0.6) / 0.25) * 70)} 60% 42%)`;
+  const t = Math.min(1, (v - 0.85) / 0.15);
+  return `hsl(${Math.round(115 + t * 30)} 55% ${Math.round(40 - t * 14)}%)`;
 }
 
 export function scaleDiagram(scale, rootName = 'A') {

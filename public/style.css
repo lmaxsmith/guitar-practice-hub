@@ -235,3 +235,10 @@ table.heat td.cell { color: #fff; font-size: .75rem; text-align: center; min-wid
 .shaperow { margin: 8px 0; }
 .links { padding-left: 1.1em; margin: 8px 0; font-size: .92rem; }
 .links li { margin: 4px 0; }
+
+/* heatmap readability */
+.fb-heat-label.none { fill: var(--ink); opacity: .55; font-weight: 600; }
+table.heat td.cell.none { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; font-size: .85rem; }
+.legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sw { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
