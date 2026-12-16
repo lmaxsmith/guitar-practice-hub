@@ -1,0 +1,223 @@
+{
+  "_about": "Everything the hub can teach, as data. Skills (atoms) are generated from this: notes on strings, chord voicings, open-chord changes, progressions in keys, technique and scale drills. Weights say how common a thing is in the music people actually play; the scheduler practises the most common things first. Text fields may embed reference chips: [[chord:G/open]], [[term:palm-mute]], [[scale:minpent-1]], optionally with a label: [[term:downstroke|downstrokes]].",
+
+  "weights": {
+    "notes": { "C": 1, "D": 1, "E": 1, "G": 1, "A": 1, "B": 0.8, "F": 0.8, "F#": 0.65, "A#": 0.65, "C#": 0.6, "D#": 0.6, "G#": 0.5 },
+    "strings": { "6": 1, "5": 0.97, "4": 0.7, "3": 0.6, "2": 0.55, "1": 0.5 },
+    "openStringNote": 0.3,
+    "majorKeys": { "G": 1, "C": 1, "D": 1, "A": 1, "E": 1, "F": 0.75, "Bb": 0.65, "Eb": 0.55, "B": 0.5, "Ab": 0.45, "Db": 0.4, "F#": 0.4 },
+    "minorKeys": { "E": 1, "A": 1, "D": 0.9, "B": 0.8, "G": 0.75, "C": 0.7, "F#": 0.65, "F": 0.55, "C#": 0.5, "Eb": 0.4, "Bb": 0.4, "G#": 0.4 },
+    "shapes": { "power6": 1, "power5": 0.97, "E-major": 0.9, "A-major": 0.88, "E-minor": 0.85, "A-minor": 0.83 },
+    "progressions": { "I-IV-V-I": 1, "I-V-vi-IV": 0.95, "12-bar": 0.9, "i-VII-VI-VII": 0.85, "I-vi-IV-V": 0.8, "i-VI-VII-i": 0.8, "i-iv-v-i": 0.7, "i-vii-vamp": 0.5 }
+  },
+
+  "targets": {
+    "changes": 100,
+    "_changes": "Clean changes per minute between two open chords that counts as fluent. Beginner courses use 60; 100 is closer to 'already there when the bar changes'."
+  },
+
+  "pairKeys": { "major": ["G", "C", "D", "A", "E"], "minor": ["E", "A", "D"] },
+
+  "openChords": [
+    { "id": "C/open", "frets": "x32010", "fingers": "x32010" },
+    { "id": "A/open", "frets": "x02220", "fingers": "x01230" },
+    { "id": "G/open", "frets": "320003", "fingers": "210003", "note": "The standard G. Many rock players use 320033 instead; see G (rock)." },
+    { "id": "G/rock", "name": "G (rock)", "frets": "320033", "fingers": "210034", "note": "G with the D on the B string. Changes to C and D more easily." },
+    { "id": "E/open", "frets": "022100", "fingers": "023100" },
+    { "id": "D/open", "frets": "xx0232", "fingers": "xx0132" },
+    { "id": "Am/open", "frets": "x02210", "fingers": "x02310" },
+    { "id": "Em/open", "frets": "022000", "fingers": "023000" },
+    { "id": "Dm/open", "frets": "xx0231", "fingers": "xx0231" },
+    { "id": "F/small", "name": "F (small)", "frets": "xx3211", "fingers": "xx3211", "note": "Four-string F. The full F is the E-shape barre at the 1st fret." },
+    { "id": "E7/open", "frets": "020100", "fingers": "020100" },
+    { "id": "A7/open", "frets": "x02020", "fingers": "x02030" },
+    { "id": "D7/open", "frets": "xx0212", "fingers": "xx0213" },
+    { "id": "B7/open", "frets": "x21202", "fingers": "x21304" },
+    { "id": "G7/open", "frets": "320001", "fingers": "320001" },
+    { "id": "C7/open", "frets": "x32310", "fingers": "x32410" },
+    { "id": "E5/open", "frets": "022xxx", "fingers": "012xxx", "note": "Root, fifth and octave. Drop the D-string note for the two-note version." },
+    { "id": "A5/open", "frets": "x022xx", "fingers": "x012xx", "note": "Open A, D string 2nd fret, G string 2nd fret." },
+    { "id": "D5/open", "frets": "xx023x", "fingers": "xx013x", "note": "Open D, G string 2nd fret, B string 3rd fret." },
+    { "id": "E5/2n", "name": "E5 (two-note)", "frets": "02xxxx", "fingers": "01xxxx" },
+    { "id": "E6/2n", "name": "E6 (two-note)", "frets": "04xxxx", "fingers": "03xxxx" },
+    { "id": "A5/2n", "name": "A5 (two-note)", "frets": "x02xxx", "fingers": "x01xxx" },
+    { "id": "A6/2n", "name": "A6 (two-note)", "frets": "x04xxx", "fingers": "x03xxx" },
+    { "id": "D5/2n", "name": "D5 (two-note)", "frets": "xx02xx", "fingers": "xx01xx" },
+    { "id": "D6/2n", "name": "D6 (two-note)", "frets": "xx04xx", "fingers": "xx03xx" }
+  ],
+
+  "shapes": [
+    { "key": "E", "tag": "chords:E-major", "quality": "maj", "rootString": 6, "offsets": [0, 2, 2, 1, 0, 0], "fingers": "134211", "label": "E-shape barre", "term": "e-shape" },
+    { "key": "E", "tag": "chords:E-minor", "quality": "min", "rootString": 6, "offsets": [0, 2, 2, 0, 0, 0], "fingers": "134111", "label": "E-shape barre, minor", "term": "e-shape" },
+    { "key": "A", "tag": "chords:A-major", "quality": "maj", "rootString": 5, "offsets": [null, 0, 2, 2, 2, 0], "fingers": "x12341", "label": "A-shape barre", "term": "a-shape" },
+    { "key": "A", "tag": "chords:A-minor", "quality": "min", "rootString": 5, "offsets": [null, 0, 2, 2, 1, 0], "fingers": "x13421", "label": "A-shape barre, minor", "term": "a-shape" },
+    { "key": "6", "tag": "chords:power6", "quality": "5", "rootString": 6, "offsets": [0, 2, 2, null, null, null], "fingers": "134xxx", "label": "Power chord, root on low E", "term": "power-chord" },
+    { "key": "5", "tag": "chords:power5", "quality": "5", "rootString": 5, "offsets": [null, 0, 2, 2, null, null], "fingers": "x134xx", "label": "Power chord, root on A", "term": "power-chord" }
+  ],
+
+  "progressions": [
+    { "id": "I-IV-V-I", "name": "I–IV–V–I", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "IV", "s": 5, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" }, { "r": "I", "s": 0, "q": "maj" } ] },
+    { "id": "I-V-vi-IV", "name": "I–V–vi–IV", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" }, { "r": "vi", "s": 9, "q": "min" }, { "r": "IV", "s": 5, "q": "maj" } ] },
+    { "id": "I-vi-IV-V", "name": "I–vi–IV–V", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "vi", "s": 9, "q": "min" }, { "r": "IV", "s": 5, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" } ] },
+    { "id": "12-bar", "name": "12-bar blues", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" },
+                 { "r": "IV", "s": 5, "q": "dom7" }, { "r": "IV", "s": 5, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" },
+                 { "r": "V", "s": 7, "q": "dom7" }, { "r": "IV", "s": 5, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "V", "s": 7, "q": "dom7" } ] },
+    { "id": "i-iv-v-i", "name": "i–iv–v–i", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "iv", "s": 5, "q": "min" }, { "r": "v", "s": 7, "q": "min" }, { "r": "i", "s": 0, "q": "min" } ] },
+    { "id": "i-VII-VI-VII", "name": "i–VII–VI–VII", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "VII", "s": 10, "q": "maj" }, { "r": "VI", "s": 8, "q": "maj" }, { "r": "VII", "s": 10, "q": "maj" } ] },
+    { "id": "i-VI-VII-i", "name": "i–VI–VII–i", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "VI", "s": 8, "q": "maj" }, { "r": "VII", "s": 10, "q": "maj" }, { "r": "i", "s": 0, "q": "min" } ] },
+    { "id": "i-vii-vamp", "name": "i–♭vii vamp (the Em–Dm move)", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "♭vii", "s": 10, "q": "min" } ] }
+  ],
+
+  "scales": [
+    { "id": "minpent-1", "name": "Minor pentatonic, pattern 1", "term": "minor-pentatonic", "rootString": 6,
+      "pattern": [[6, 0], [6, 3], [5, 0], [5, 2], [4, 0], [4, 2], [3, 0], [3, 2], [2, 0], [2, 3], [1, 0], [1, 3]],
+      "roots": [[6, 0], [4, 2], [1, 0]] },
+    { "id": "blues-1", "name": "Blues scale, pattern 1", "term": "blues-scale", "rootString": 6,
+      "pattern": [[6, 0], [6, 3], [5, 0], [5, 1], [5, 2], [4, 0], [4, 2], [3, 0], [3, 2], [3, 3], [2, 0], [2, 3], [1, 0], [1, 3]],
+      "roots": [[6, 0], [4, 2], [1, 0]], "blueNotes": [[5, 1], [3, 3]] }
+  ],
+
+  "drills": [
+    { "id": "tech:downstroke-8ths", "family": "tech", "priority": 1, "title": "Downstroke eighths, palm-muted",
+      "unit": "bpm", "start": 100, "target": 160,
+      "shapes": ["E5/open", "A5/open", "D5/open"],
+      "metronome": { "beatsPerBar": 4, "accents": [1], "sub": "straight" },
+      "what": "All-[[term:downstroke]] [[term:eighth-notes]] on open [[term:power-chord|power chords]]. The engine of hard rock and punk rhythm.",
+      "steps": [
+        "Use the three shapes shown: [[chord:E5/open]], [[chord:A5/open]] and [[chord:D5/open]]. Root, fifth and octave, all in open position; no moving up the neck.",
+        "Four bars of each, two downstrokes per click.",
+        "First pass [[term:palm-mute|palm-muted]], second pass open. Same tempo, different dynamic.",
+        "Log the fastest tempo you held for a full pass with every stroke even."
+      ],
+      "success": "Nailed: a full pass, every stroke even and on the click. Struggled: you had to slow down or the strokes went uneven." },
+
+    { "id": "tech:boogie-shuffle", "family": "tech", "priority": 0.9, "title": "The boogie shuffle",
+      "unit": "bpm", "start": 80, "target": 140,
+      "shapes": ["A5/2n", "A6/2n", "D5/2n", "D6/2n", "E5/2n", "E6/2n"],
+      "metronome": { "beatsPerBar": 4, "accents": [1], "sub": "swing" },
+      "what": "Root and fifth rocking to root and sixth on two strings, with a [[term:swing]] feel. The classic blues-rock [[term:shuffle]].",
+      "steps": [
+        "In A: [[chord:A5/2n]] twice, then [[chord:A6/2n]] twice, per beat. Only your ring finger moves (2nd fret to 4th fret on the D string).",
+        "Through a I–IV–V in A: the same move on D ([[chord:D5/2n]] to [[chord:D6/2n]]) and on E ([[chord:E5/2n]] to [[chord:E6/2n]]).",
+        "Light [[term:palm-mute]]. Long–short, like a gallop, not a march.",
+        "Log the tempo you can swing cleanly through A, D and E."
+      ],
+      "success": "Nailed: an even, relaxed swing through all three chords." },
+
+    { "id": "tech:54-feel", "family": "tech", "priority": 0.75, "title": "5/4: counting and strumming in five",
+      "unit": "bpm", "start": 70, "target": 130,
+      "shapes": ["E5/open"],
+      "metronome": { "beatsPerBar": 5, "accents": [1, 4], "sub": "off" },
+      "what": "Feel [[term:5-4|five beats]] as 3+2 and as 2+3. Simple 5/4 songs are scarce, so the click is the backing track.",
+      "steps": [
+        "Click in 5/4 with accents on 1 and 4 (3+2). Count out loud: ONE two three FOUR five.",
+        "Strum [[chord:E5/open]] on every beat, accenting 1 and 4. Then palm-muted eighths with the same accents.",
+        "Switch to 2+3 (accents on 1 and 3). Then alternate a bar of each.",
+        "Log the tempo where you never lose beat one."
+      ],
+      "success": "Nailed: eight bars in both groupings without losing the downbeat." },
+
+    { "id": "tech:gallop", "family": "tech", "priority": 0.7, "title": "The gallop",
+      "unit": "bpm", "start": 80, "target": 150,
+      "shapes": ["E5/2n", "A5/open"],
+      "metronome": { "beatsPerBar": 4, "accents": [1], "sub": "straight" },
+      "what": "The [[term:gallop]]: an eighth note and two sixteenths, palm-muted, over and over.",
+      "steps": [
+        "On the open low E: DOWN down-up, DOWN down-up. One gallop per click.",
+        "Then move it between [[chord:E5/2n]] and [[chord:A5/open]] every bar.",
+        "Keep the long note exactly on the click; the two short ones squeeze into the second half.",
+        "Log the tempo where the gallop stays even for 8 bars."
+      ],
+      "success": "Nailed: 8 bars even and locked." },
+
+    { "id": "tech:68-feel", "family": "tech", "priority": 0.8, "title": "6/8 with open chords",
+      "unit": "bpm", "start": 50, "target": 90,
+      "shapes": ["Am/open", "C/open", "D/open", "F/small", "E/open"],
+      "metronome": { "beatsPerBar": 6, "accents": [1, 4], "sub": "off" },
+      "what": "A rolling [[term:6-8]] feel with open chords and picked arpeggios: the waltz end of the band's range.",
+      "steps": [
+        "Click in 6/8 (count every eighth: ONE two three FOUR five six).",
+        "Pick each chord as an arpeggio: bass note on 1, then up through the strings on 2–6.",
+        "Progression: [[chord:Am/open]] – [[chord:C/open]] – [[chord:D/open]] – [[chord:F/small]], then Am – C – [[chord:E/open]] – E. One bar each.",
+        "Log the tempo (eighth-note clicks) where the arpeggios flow without gaps at the changes."
+      ],
+      "success": "Nailed: the whole progression twice with no gap at any change." },
+
+    { "id": "scale:minpent-1", "family": "scales", "priority": 1, "title": "Minor pentatonic, pattern 1",
+      "unit": "bpm", "start": 60, "target": 120, "scale": "minpent-1", "scaleRoot": "A",
+      "metronome": { "beatsPerBar": 4, "accents": [1], "sub": "straight" },
+      "what": "The box most rock riffs and solos come from: [[scale:minpent-1]]. Root on the low E string.",
+      "steps": [
+        "In A at the 5th fret (shown): up and down, two notes per string, [[term:alternate-picking]], [[term:eighth-notes]].",
+        "Then move it: G (3rd fret), C (8th fret), E (12th fret). Same shape, new root.",
+        "Say the root out loud each time you hit it (the marked notes).",
+        "Log the tempo where it's clean in A."
+      ],
+      "success": "Nailed: clean up and down at the logged tempo, and you can drop into a called key without hunting." },
+
+    { "id": "scale:blues-1", "family": "scales", "priority": 0.8, "title": "Blues scale, pattern 1",
+      "unit": "bpm", "start": 60, "target": 120, "scale": "blues-1", "scaleRoot": "A",
+      "metronome": { "beatsPerBar": 4, "accents": [1], "sub": "straight" },
+      "what": "Pattern 1 plus the ♭5, the note that makes it sound like the blues: [[scale:blues-1]].",
+      "steps": [
+        "In A at the 5th fret: up and down, eighth notes.",
+        "Then riff with it: start on the root, use the ♭5 as a passing note, end on the root.",
+        "Log the tempo where it's clean."
+      ],
+      "success": "Nailed: clean at the logged tempo." }
+  ],
+
+  "extras": [
+    { "id": "apply:bass-riff", "family": "apply", "title": "Bass-riff game: parts in five minutes",
+      "unit": "parts", "target": 6, "seconds": 300,
+      "what": "The 3-month goal as a game. Loop a bass riff and come up with as many different guitar parts over it as you can.",
+      "steps": [
+        "Pick a riff: a bass line from a band recording, or a bass stem from the stem splitter with the guitar muted. Loop it in REAPER or on the looper pedal.",
+        "Start the timer. When a part works, play it four times, then move to something different.",
+        "Different means a new idea: power chords, a line doubling the bass, a counter-line, open chords, palm-muted chug, high triads, stabs with space.",
+        "Count the distinct parts and log the number."
+      ] },
+    { "id": "apply:monthly-recording", "family": "apply", "title": "Monthly recording",
+      "unit": "none",
+      "what": "Two minutes over the same backing track each month, so you can hear the change.",
+      "steps": [
+        "Same backing track every month (name it in Settings).",
+        "Record in REAPER at 24-bit/48 kHz, FLAC. First minute rhythm, second minute anything. One take, two at most."
+      ] }
+  ],
+
+  "terms": [
+    { "id": "palm-mute", "title": "Palm muting", "text": "Rest the edge of your picking hand on the strings right at the bridge saddles while you pick. Notes come out short and chunky instead of ringing. Too far toward the neck and they choke completely." },
+    { "id": "downstroke", "title": "Downstroke", "text": "Picking toward the floor. All-downstroke rhythm sounds heavier and more even than alternating, and gets hard at speed." },
+    { "id": "alternate-picking", "title": "Alternate picking", "text": "Down, up, down, up: one pick stroke per note, alternating direction." },
+    { "id": "eighth-notes", "title": "Eighth notes", "text": "Two even notes per click. Count 1-and-2-and-3-and-4-and." },
+    { "id": "swing", "title": "Swing", "text": "Eighth notes played long–short instead of even. The first of each pair takes about two thirds of the beat." },
+    { "id": "shuffle", "title": "Shuffle", "text": "A groove built on swung eighth notes. The boogie pattern is the classic guitar shuffle." },
+    { "id": "gallop", "title": "Gallop", "text": "An eighth note followed by two sixteenths, repeated: DUM da-da, DUM da-da. Usually palm-muted on the low string." },
+    { "id": "power-chord", "title": "Power chord", "text": "Root and fifth, often with the root's octave on top. There's no third, so it's neither major nor minor, which is why it holds up under heavy distortion. Written with a 5: E5, A5." },
+    { "id": "barre", "title": "Barre", "text": "One finger, usually the index, pressed flat across several strings at one fret. It stands in for the nut so an open-chord grip can move up the neck." },
+    { "id": "root", "title": "Root", "text": "The note a chord or scale is named after. Finding the root on the low E or A string is the first step to any movable shape." },
+    { "id": "octave", "title": "Octave", "text": "The same note name at double the pitch. From a root on the low E or A string, the octave is two strings higher and two frets higher." },
+    { "id": "open-chord", "title": "Open chord", "text": "A chord in the first few frets that uses open strings, also called a cowboy chord. G, C, D, E, A, Am, Em, Dm are the core set." },
+    { "id": "e-shape", "title": "E-shape barre chord", "text": "The open E (or Em) grip moved up the neck behind a barre. The root is on the low E string, at the barre's fret." },
+    { "id": "a-shape", "title": "A-shape barre chord", "text": "The open A (or Am) grip moved up the neck behind a barre. The root is on the A string, at the barre's fret." },
+    { "id": "voicing", "title": "Voicing", "text": "One specific way to play a chord: which notes, on which strings. G has many voicings; each is scored separately here." },
+    { "id": "roman-numerals", "title": "Roman numerals (I–IV–V)", "text": "Chords named by their place in the key instead of by letter. I is the home chord, IV is built on the 4th note of the scale, V on the 5th. Upper case is major, lower case minor. I–IV–V in G is G–C–D; in E it's E–A–B." },
+    { "id": "bpm", "title": "BPM", "text": "Beats per minute: the speed of the click." },
+    { "id": "one-minute-changes", "title": "One-minute changes", "text": "Switch between two chords for 60 seconds, one strum each, and count the clean changes. A quick way to measure and build a change." },
+    { "id": "count-in", "title": "Count-in", "text": "A bar of clicks before the music starts, so you know the tempo and where beat one is." },
+    { "id": "5-4", "title": "5/4", "text": "Five beats per bar, usually felt as 3+2 or 2+3." },
+    { "id": "6-8", "title": "6/8", "text": "Six eighth notes per bar, felt as two groups of three: ONE two three FOUR five six. Rolling, waltz-like." },
+    { "id": "minor-pentatonic", "title": "Minor pentatonic", "text": "A five-note scale: root, ♭3, 4, 5, ♭7. Most rock riffs and blues licks come from it. Pattern 1 is its most-used box." },
+    { "id": "blues-scale", "title": "Blues scale", "text": "The minor pentatonic plus the ♭5. Use the ♭5 as a passing note, not a landing note." },
+    { "id": "interleaving", "title": "Interleaving", "text": "Mixing several skills in one session instead of drilling one in a block. It feels harder and sticks better." }
+  ]
+}

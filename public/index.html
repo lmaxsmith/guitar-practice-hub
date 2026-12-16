@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14161a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Practice hub</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>Guitar practice hub</title>
+  <meta name="claude:search" content="A guitar practice app that builds each day's session from per-skill scores: a note finder on a fretboard diagram, chord-shape finder, timed chord changes, technique drills with a metronome, and a key-and-progression calling game. Progress shows a heatmap of the neck and grids of chord shapes and keys. Also called a practice tracker or guitar trainer.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav>
-    <a href="#/today" data-r="today">Today</a>
-    <a href="#/plan" data-r="plan">Plan</a>
-    <a href="#/history" data-r="history">History</a>
-    <a href="#/settings" data-r="settings">Settings</a>
+  <nav aria-label="Sections">
+    <a href="#today">Today</a>
+    <a href="#progress">Progress</a>
+    <a href="#reference">Reference</a>
+    <a href="#plan">Plan</a>
+    <a href="#settings">Settings</a>
   </nav>
   <main id="app"><p class="muted center">Loading…</p></main>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,97 +1,62 @@
 {
-  "_about": "Round 1: a ~12-week fundamentals course. Each week has lesson slots (one per weekday session) that introduce items, plus a weekend template. Slot mode 'baseline' means the first mark measures what you can already do and sets the starting interval. Weeks marked status 'outline' have placeholder slots (review-only) until their drills are written.",
+  "_about": "The lesson plan steers, the scores decide. Each week unlocks groups of skills (by tag) and sets how the daily minutes split across families. Within that, every session practises the most common skills you haven't settled yet, and adds new ones only as earlier ones settle. A week only counts as done if it had at least minActiveDays practice days, so holidays pause the plan instead of breaking it.",
   "title": "Round 1: the guitar lessons you never had",
   "goal3": "At band practice, when someone brings an idea or calls a key and changes, find the chords right away and come up with parts on the spot.",
   "goal6": "Sit in on a blues or rock song with family: jump in on rhythm, then take a solo comfortably.",
-  "defaultWeekend": {
-    "blocks": [
-      { "kind": "review", "title": "Warm-up review", "minutes": 10, "detail": "Whatever the scheduler says is due." },
-      { "kind": "items", "title": "Apply this week's material", "minutes": 20, "detail": "Play over this week's song with the guitar stem muted, or loop a progression on the RC-20XL and try riffs over it.", "items": [] },
-      { "kind": "items", "title": "Bass-riff game", "minutes": 15, "detail": "", "items": ["game-bass-riff"] },
-      { "kind": "listening", "title": "Listening", "minutes": 5, "detail": "Listen for one thing only: what the guitar does with very little." },
-      { "kind": "record", "title": "Monthly recording", "minutes": 10, "detail": "", "items": ["record-monthly"] }
-    ]
+  "minActiveDays": 3,
+  "capacity": { "notes": 6, "chords": 4, "changes": 4, "progs": 5, "tech": 2, "scales": 1 },
+  "families": {
+    "notes": { "title": "Note finder", "exercise": "note-finder" },
+    "chords": { "title": "Chord finder", "exercise": "chord-finder" },
+    "changes": { "title": "Chord changes", "exercise": "changes" },
+    "progs": { "title": "Key caller", "exercise": "key-caller" },
+    "tech": { "title": "Rhythm and technique", "exercise": "drill" },
+    "scales": { "title": "Scales", "exercise": "drill" }
   },
   "weeks": [
-    {
-      "week": 1,
-      "status": "ready",
-      "title": "Baseline and the first movable shapes",
-      "focus": "Measure where you are, then build the two barre shapes, power chords and the I–IV–V grip that let you find a progression in any key from its root.",
-      "slots": [
-        { "title": "Baseline A: changes, fretboard, rhythm, scale", "mode": "baseline",
-          "introduce": ["changes-open-1min", "fretboard-notes-e-a", "rhythm-downstroke-eighths", "scale-minor-pent-1", "game-key-caller-open"],
-          "note": "Day one. Every item today is a measurement: play it, log the number, mark honestly. The marks set how soon each one comes back." },
-        { "title": "Baseline B: shuffle, 5/4 and the barre shapes", "mode": "baseline",
-          "introduce": ["rhythm-boogie-shuffle", "meter-54-strum", "shape-e-barre", "shape-a-barre"],
-          "note": "Second measurement day. If a barre shape is rough, that's expected; it starts its consolidation days from here." },
-        { "title": "Power chords and the I–IV–V grip",
-          "introduce": ["shape-power-chords", "prog-145-grip", "game-145-any-key"],
-          "note": "First real lesson: the grip that turns 'I–IV–V in E♭' into one hand position." },
-        { "title": "Minor moves",
-          "introduce": ["prog-minor-grips"],
-          "note": "The same geometry in minor, plus the Em/Dm vamp from the band's hard rock song." },
-        { "title": "Minor key caller",
-          "introduce": ["game-minor-any-key"],
-          "note": "Light day: mostly consolidation of this week's shapes, then the minor game." }
-      ],
-      "weekend": {
-        "blocks": [
-          { "kind": "review", "title": "Warm-up review", "minutes": 10, "detail": "Whatever the scheduler says is due." },
-          { "kind": "items", "title": "Key-caller jam", "minutes": 15, "detail": "Slower tempo, two bars per chord, and try a riff over each chord instead of just strumming. Then loop the Em/Dm vamp on the RC-20XL and try five different things over it.", "items": ["game-145-any-key"] },
-          { "kind": "items", "title": "Bass-riff game (first try = baseline)", "minutes": 15, "detail": "Use a bass line from a band practice recording. Whatever count you get today is the number to beat in March.", "items": ["game-bass-riff"] },
-          { "kind": "listening", "title": "Listening", "minutes": 10, "detail": "Listen for space: where the rhythm guitar stops playing." },
-          { "kind": "record", "title": "Monthly recording #1", "minutes": 10, "detail": "This is the 'before' recording. Pick the backing track you'll reuse every month.", "items": ["record-monthly"] }
-        ]
-      },
-      "songs": [
-        { "title": "Back in Black", "artist": "AC/DC", "teaches": "Power chords with space: E, D and A power chords where the rests are part of the riff.", "playOver": "Stem-split, guitars muted. Play the main riff's chords; ignore the lead fills for now.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video", "linkKind": "search" }
-      ],
+    { "week": 1, "title": "Home row: the neck map and the first movable shapes",
+      "focus": "Learn where the common notes sit on the low E and A strings, starting with a handful and adding more as they stick. Power chords and barre shapes hang off those roots. Key caller: I–IV–V in the five guitar keys first.",
+      "unlock": ["notes@6", "notes@5", "changes:open", "chords:power6", "chords:power5", "chords:E-major", "chords:A-major", "progs:I-IV-V-I", "tech:downstroke-8ths", "tech:boogie-shuffle", "tech:54-feel", "scale:minpent-1"],
+      "minutes": { "notes": 4, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 5 },
       "listening": [
-        { "artist": "AC/DC (Malcolm Young)", "track": "Back in Black", "listenFor": "How much of the riff is silence. Malcolm's rhythm part stops dead between hits.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video", "linkKind": "search" },
-        { "artist": "Ramones (Johnny Ramone)", "track": "Blitzkrieg Bop", "listenFor": "Relentless all-downstroke eighths on three or four chords. That's this week's rhythm drill at full speed.", "link": "https://www.youtube.com/results?search_query=Ramones+Blitzkrieg+Bop", "linkKind": "search" }
-      ]
-    },
-    { "week": 2, "status": "outline", "slotCount": 5,
-      "title": "Progressions as numbers",
-      "focus": "I–V–vi–IV and I–vi–IV–V: find vi from the I grip; straight-eighth strumming patterns and dynamics. Holiday week: expect short days.",
+        { "artist": "AC/DC (Malcolm Young)", "track": "Back in Black", "listenFor": "How much of the riff is silence. The rhythm part stops dead between hits.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video" },
+        { "artist": "Ramones (Johnny Ramone)", "track": "Blitzkrieg Bop", "listenFor": "All-downstroke eighths on a few power chords, at full speed.", "link": "https://www.youtube.com/results?search_query=Ramones+Blitzkrieg+Bop" }
+      ],
+      "songs": [
+        { "title": "Back in Black", "artist": "AC/DC", "teaches": "Power chords with space.", "playOver": "Stem-split, guitars muted. Play the main riff's E5, D5 and A5.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video" }
+      ] },
+    { "week": 2, "title": "Minor shapes and the pop progressions",
+      "focus": "Minor barre shapes; I–V–vi–IV and the minor moves (i–VII–VI, i–iv–v). Holiday week: short days are fine.",
+      "unlock": ["chords:E-minor", "chords:A-minor", "progs:I-V-vi-IV", "progs:i-VII-VI-VII", "progs:i-iv-v-i"],
+      "minutes": { "notes": 3, "chords": 4, "changes": 3, "tech": 3, "scales": 2, "progs": 5 },
       "songs": [ { "title": "Seven Nation Army", "artist": "The White Stripes", "teaches": "A pared-down riff carrying a whole song." } ] },
-    { "week": 3, "status": "outline", "slotCount": 5,
-      "title": "Minor keys and palm-muted chugging",
-      "focus": "i–iv–v and i–VII–VI fluency, palm-muted eighths and gallops, power-chord riffs over a vamp (the band's Em/Dm song). Holiday week: expect short days.",
+    { "week": 3, "title": "Riffs over a vamp, and the gallop",
+      "focus": "The band's Em–Dm vamp and other minor vamps, I–vi–IV–V, palm-muted gallops. Holiday week: short days are fine.",
+      "unlock": ["progs:i-VI-VII-i", "progs:i-vii-vamp", "progs:I-vi-IV-V", "tech:gallop"],
+      "minutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 4, "scales": 2, "progs": 5 },
       "songs": [ { "title": "Paranoid", "artist": "Black Sabbath", "teaches": "A riff carrying a song over very few chords." } ] },
-    { "week": 4, "status": "outline", "slotCount": 5,
-      "title": "The shuffle and the 12-bar",
-      "focus": "Boogie patterns in any key, the quick-change 12-bar, turnarounds; key caller with 12-bar.",
+    { "week": 4, "title": "The shuffle and the 12-bar",
+      "focus": "12-bar blues in any key; notes on the D string join the neck map.",
+      "unlock": ["progs:12-bar", "changes:7ths", "notes@4"],
+      "minutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 6 },
       "songs": [ { "title": "La Grange", "artist": "ZZ Top", "teaches": "Shuffle groove." } ] },
-    { "week": 5, "status": "outline", "slotCount": 5,
-      "title": "6/8 and open 'cowboy' chords",
-      "focus": "Waltz and 6/8 strums, arpeggiated picking through open chords, the minor progressions in 6/8 (the band's Halloween song).",
+    { "week": 5, "title": "6/8 and open 'cowboy' chords",
+      "focus": "6/8 arpeggios through open chords (the band's Halloween song).",
+      "unlock": ["tech:68-feel"],
+      "minutes": { "notes": 3, "chords": 3, "changes": 4, "tech": 4, "scales": 1, "progs": 5 },
       "songs": [ { "title": "House of the Rising Sun", "artist": "The Animals", "teaches": "6/8 with open chords and arpeggios." } ] },
-    { "week": 6, "status": "outline", "slotCount": 5,
-      "title": "Riffs locked to the bass",
-      "focus": "Pentatonic riffs, doubling and answering a bass line; the bass-riff game gets longer.",
+    { "week": 6, "title": "Riffs locked to the bass",
+      "focus": "Pentatonic riffs that double or answer a bass line; the bass-riff game gets longer.",
+      "unlock": ["notes@3"],
+      "minutes": { "notes": 3, "chords": 3, "changes": 2, "tech": 3, "scales": 4, "progs": 5 },
       "songs": [ { "title": "Sunshine of Your Love", "artist": "Cream", "teaches": "Guitar locked to a bass riff." } ] },
-    { "week": 7, "status": "outline", "slotCount": 5,
-      "title": "Odd meter: riffs in five",
-      "focus": "5/4 grouped 3+2 and 2+3, riffs that resolve on the one, the click-track game in 5/4 (the band's Tool-like song).",
-      "songs": [ { "title": "Take Five", "artist": "The Dave Brubeck Quartet", "teaches": "A simple two-chord vamp in 5/4 to comp over. Candidate; verify it suits." } ] },
-    { "week": 8, "status": "outline", "slotCount": 5,
-      "title": "Triads and the CAGED map",
-      "focus": "Top-three-string triads for I–IV–V, the five places to play G, arpeggios inside the shapes you already know." },
-    { "week": 9, "status": "outline", "slotCount": 5,
-      "title": "Downstroke energy and fills",
-      "focus": "Punk tempo downstrokes, simple fills between chords, dynamics as an arrangement tool (the punky new song).",
-      "songs": [ { "title": "Blitzkrieg Bop", "artist": "Ramones", "teaches": "Downstroke picking at speed." } ] },
-    { "week": 10, "status": "outline", "slotCount": 5,
-      "title": "The blues scale and riffs from the scale",
-      "focus": "Adding the ♭5, building riffs from pattern 1, call-and-response fills; first steps toward soloing.",
+    { "week": 7, "title": "Odd meter: riffs in five", "focus": "5/4 grouped 3+2 and 2+3; the key caller in 5/4 (the band's Tool-like song).", "unlock": [] },
+    { "week": 8, "title": "Triads and the CAGED map", "focus": "Top-string triads for I–IV–V; the five places to play a chord. (Skills to be added.)", "unlock": ["notes@2", "notes@1"] },
+    { "week": 9, "title": "Downstroke energy and fills", "focus": "Punk-tempo downstrokes, simple fills between chords, dynamics.", "unlock": [] },
+    { "week": 10, "title": "The blues scale", "focus": "The ♭5, riffs from pattern 1, call-and-response fills.", "unlock": ["scale:blues-1"],
       "songs": [ { "title": "Pride and Joy", "artist": "Stevie Ray Vaughan", "teaches": "Shuffle rhythm with pentatonic fills (stretch)." } ] },
-    { "week": 11, "status": "outline", "slotCount": 5,
-      "title": "Two positions for everything",
-      "focus": "Every progression from weeks 1–10 in two places on the neck; the mixed key-caller game across feels and meters." },
-    { "week": 12, "status": "outline", "slotCount": 5,
-      "title": "Integration and the 3-month check",
-      "focus": "Bass-riff game on band recordings, re-run the week-1 baselines, compare monthly recordings, plan round 2." }
-  ]
+    { "week": 11, "title": "Two positions for everything", "focus": "Every progression in two places on the neck.", "unlock": [] },
+    { "week": 12, "title": "Integration and the 3-month check", "focus": "Bass-riff game on band recordings, compare monthly recordings, plan round 2.", "unlock": [] }
+  ],
+  "defaultMinutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 5 }
 }
