@@ -134,6 +134,35 @@ test('weekend adds the bass-riff game and the monthly recording once a month', (
   assert.ok(s.blocks.some((b) => b.id === 'apply:monthly-recording'));
 });
 
+test('next month: weeks 2-5 unlock their skills, and nothing early', () => {
+  const at = (week) => buildSession({ cat, plan, settings: { ...settings, weekOverride: week }, events: [], today: '2026-12-22' });
+  const fams = (s) => new Set(s.blocks.map((b) => b.family));
+  assert.ok(fams(at(1)).has('grips'), 'the I-IV-V grip is a week-1 lesson');
+  const w1 = at(1).blocks.flatMap((b) => b.calls || b.atoms);
+  assert.ok(!w1.some((a) => a.includes('/E') && a.includes('m/')), 'no minor barre shapes in week 1');
+  const w4 = buildSession({ cat, plan, settings: { ...settings, weekOverride: 4 }, events: [], today: '2026-12-22' });
+  assert.ok(w4.blocks.length >= 7, `week 4 blocks ${w4.blocks.length}`);
+  const tags = new Set(); for (const w of plan.weeks.slice(0, 5)) for (const t of w.unlock) tags.add(t);
+  for (const t of ['changes:F', 'chords:E-dom7', 'grip:12-bar', 'tech:12bar-shuffle', 'song:house-of-the-rising-sun']) assert.ok(tags.has(t), t);
+  assert.ok(!plan.weeks.slice(0, 4).some((w) => w.unlock.includes('changes:F')), 'small-F changes wait for week 5');
+});
+
+test('7th-chord barre shapes and the 12-bar', () => {
+  assert.equal(T.tabString(cat.voicings.get('A7/E').frets), '5-7-5-6-5-5');
+  assert.equal(T.tabString(cat.voicings.get('D7/A').frets), 'x-5-7-5-7-5');
+  assert.ok(cat.atoms.has('prog:12-bar@A'));
+});
+
+test('weekend: the song of the week gets a fixed 15 minutes', () => {
+  const s = buildSession({ cat, plan, settings, events: [], today: '2026-12-19' });
+  const song = s.blocks.find((b) => b.family === 'songs');
+  assert.ok(song, 'song block');
+  assert.equal(song.minutes, 15);
+  assert.equal(song.atoms[0], 'song:back-in-black');
+  const weekday = buildSession({ cat, plan, settings, events: [], today: '2026-12-17' });
+  assert.ok(!weekday.blocks.some((b) => b.family === 'songs'), 'no songs on weekdays');
+});
+
 console.log('\nsimulation: 3 weeks, a player who learns each skill over ~4 sessions');
 {
   const ev = [];
@@ -149,7 +178,7 @@ console.log('\nsimulation: 3 weeks, a player who learns each skill over ~4 sessi
     play(ev, d, skill);
   }
   const st = replay(cat, ev);
-  for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'scales']) {
+  for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales', 'songs']) {
     const atoms = familyAtoms(cat, f);
     const counts = { learning: 0, solid: 0, mastered: 0 };
     for (const a of atoms) { const s = status(st.get(a.id), a); if (s !== 'new') counts[s]++; }

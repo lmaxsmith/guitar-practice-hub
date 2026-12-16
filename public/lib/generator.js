@@ -7,7 +7,7 @@ import { replay, status, need } from './mastery.js';
 import { familyAtoms } from './skills.js';
 import { addDays, dow, mondayOf } from './dates.js';
 
-export const ORDER = ['notes', 'changes', 'tech', 'chords', 'scales', 'progs'];
+export const ORDER = ['notes', 'changes', 'tech', 'chords', 'grips', 'scales', 'progs', 'songs'];
 
 export function practiceDates(events) {
   return new Set(events.filter((e) => e.obs?.length).map((e) => e.date));
@@ -96,15 +96,16 @@ export function buildSession({ cat, plan, settings, events, today, kind: request
   const tags = unlockedTags(plan, week);
   const weekendDays = settings.weekendDays ?? [6, 0];
   const kind = requestedKind || (weekendDays.includes(dow(today)) ? 'weekend' : 'daily');
-  const scale = (settings.dailyMinutes ?? 20) / 20 * (kind === 'weekend' ? 1.5 : 1);
+  const scale = (settings.dailyMinutes ?? 20) / 20 * (kind === 'weekend' ? 1.25 : 1);
   const mins = { ...plan.defaultMinutes, ...(weekPlan.minutes || {}) };
+  const fixed = kind === 'weekend' ? { ...(plan.weekendMinutes || {}) } : {}; // minutes that don't scale
   const caps = { ...plan.capacity, ...(settings.capacity || {}) };
   const todays = events.filter((e) => e.date === today && e.obs);
 
   const blocks = [];
   for (const family of ORDER) {
     const pool = familyAtoms(cat, family).filter((a) => a.tags.some((t) => tags.has(t)));
-    const minutes = Math.round((mins[family] || 0) * scale * 10) / 10;
+    const minutes = fixed[family] ?? Math.round((mins[family] || 0) * scale * 10) / 10;
     if (!pool.length || !minutes) continue;
     const { active, fresh } = frontier(pool, states, caps[family] ?? 4);
     if (!active.length) continue;
@@ -143,7 +144,7 @@ export function buildSession({ cat, plan, settings, events, today, kind: request
       blocks.push(b);
     } else {
       // tech / scales: one block per drill
-      const n = Math.max(1, Math.round(minutes / 3));
+      const n = Math.min(ranked.length, family === 'songs' ? 1 : Math.max(1, Math.round(minutes / 3)));
       for (const a of ranked.slice(0, n)) {
         blocks.push(mk(a.id, [a], { title: a.label, minutes: Math.round((minutes / n) * 10) / 10 }));
       }

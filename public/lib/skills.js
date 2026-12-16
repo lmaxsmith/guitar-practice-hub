@@ -56,12 +56,13 @@ export function buildCatalog(catalog) {
     const keyWeights = prog.mode === 'minor' ? W.minorKeys : W.majorKeys;
     for (const k of keys) {
       const kp = T.pc(k);
-      const ids = prog.steps.map((st) => `${T.stepChordAscii(kp, prog.mode, st)}/open`);
+      const vid = (name) => (voicings.has(`${name}/open`) ? `${name}/open` : voicings.has(`${name}/small`) ? `${name}/small` : null);
+      const ids = prog.steps.map((st) => vid(T.stepChordAscii(kp, prog.mode, st)));
       const seen = new Set(); // each pair counts once per progression and key
       for (let i = 0; i < ids.length; i++) {
         const a = ids[i];
         const b = ids[(i + 1) % ids.length];
-        if (a === b || !voicings.has(a) || !voicings.has(b)) continue;
+        if (!a || !b || a === b) continue;
         const key = [a, b].sort().join('~');
         if (seen.has(key)) continue;
         seen.add(key);
@@ -74,7 +75,7 @@ export function buildCatalog(catalog) {
     const [a, b] = key.split('~');
     add({
       id: `change:${key}`, family: 'changes', kind: 'value', target: catalog.targets.changes, unit: 'changes/min',
-      priority: w / maxPair, tags: [a.includes('7') || b.includes('7') ? 'changes:7ths' : 'changes:open'], pair: [a, b],
+      priority: w / maxPair, tags: [a.includes('/small') || b.includes('/small') ? 'changes:F' : a.includes('7') || b.includes('7') ? 'changes:7ths' : 'changes:open'], pair: [a, b],
       label: `${voicings.get(a).name} ↔ ${voicings.get(b).name}`, short: `${voicings.get(a).name}–${voicings.get(b).name}`,
     });
   }
@@ -100,6 +101,13 @@ export function buildCatalog(catalog) {
       target: d.target, start: d.start, unit: d.unit, label: d.title, short: d.title, drill: d,
     });
   }
+  for (const s of catalog.songs || []) {
+    const drill = { ...s, what: s.teaches, playOver: s.playOver };
+    add({
+      id: s.id, family: 'songs', kind: 'rated', priority: 1 - s.week * 0.01, tags: [s.id],
+      unit: 'none', label: `${s.title} (${s.artist})`, short: s.title, drill,
+    });
+  }
   for (const x of catalog.extras) {
     add({
       id: x.id, family: 'apply', kind: x.unit === 'none' ? 'rated' : 'value', priority: 1, tags: [x.id],
@@ -113,6 +121,7 @@ export function buildCatalog(catalog) {
     progressions: new Map(catalog.progressions.map((p) => [p.id, p])),
     scales: new Map(catalog.scales.map((s) => [s.id, s])),
     terms: new Map(catalog.terms.map((t) => [t.id, t])),
+    rhythms: new Map((catalog.rhythms || []).map((r) => [r.id, r])),
     drills: new Map(catalog.drills.map((d) => [d.id, d])),
     extras: new Map(catalog.extras.map((d) => [d.id, d])),
     raw: catalog,

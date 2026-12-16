@@ -3,7 +3,7 @@
 // {a, v: number} for a measurement, {a, r: 'nailed'|'ok'|'struggled', v?}.
 
 import { transport, click, bass, beep, at, audio } from './audio.js';
-import { chordBox, fretboard, scaleDiagram, rich } from './diagrams.js';
+import { chordBox, fretboard, scaleDiagram, rich, rhythmGrid, linkList } from './diagrams.js';
 import * as T from './theory.js';
 
 export const h = (tag, attrs = {}, ...kids) => {
@@ -317,15 +317,16 @@ export function openKeyCaller({ block, cat, onSave }) {
     const rounds = block.calls.map((id) => {
       const atom = cat.atoms.get(id);
       const prog = cat.progressions.get(atom.prog);
+      const long = prog.steps.length > 4; // a 12-bar is already bar by bar
       return {
-        a: id, s: 1, label: atom.label,
+        a: id, s: 1, label: atom.label, per: long ? 1 : per, passes: long ? 1 : passes,
         chords: prog.steps.map((st) => ({ r: st.r, name: T.stepChordName(atom.key, prog.mode, st, power.checked), hz: T.bassHz((atom.key + st.s) % 12) })),
       };
     });
     const timeline = [];
     rounds.forEach((r, ri) => {
       timeline.push({ type: 'count', round: ri });
-      for (let p = 0; p < passes; p++) r.chords.forEach((c, si) => { for (let b = 0; b < per; b++) timeline.push({ type: 'play', round: ri, pass: p, step: si }); });
+      for (let p = 0; p < r.passes; p++) r.chords.forEach((c, si) => { for (let b = 0; b < r.per; b++) timeline.push({ type: 'play', round: ri, pass: p, step: si }); });
     });
 
     const callEl = h('div', { class: 'call' }, '');
@@ -374,7 +375,7 @@ export function openKeyCaller({ block, cat, onSave }) {
           metaEl.textContent = `Round ${bar.round + 1}/${rounds.length} · count-in ${b + 1}`;
           [...chordsEl.children].forEach((e) => e.classList.remove('now'));
         } else {
-          metaEl.textContent = `Round ${bar.round + 1}/${rounds.length} · pass ${bar.pass + 1}/${passes}`;
+          metaEl.textContent = `Round ${bar.round + 1}/${rounds.length} · pass ${bar.pass + 1}/${rounds[bar.round].passes}`;
           [...chordsEl.children].forEach((e, j) => e.classList.toggle('now', j === bar.step));
         }
       });
@@ -456,12 +457,19 @@ export function drillPanel({ atom, cat, st, onSave }) {
   if (d.shapes?.length) {
     parts.push(h('div', { class: 'shapes' }, ...d.shapes.map((id) => cat.voicings.get(id)).filter(Boolean).map((v) => chordBox(v, { size: 88 }))));
   }
+  for (const row of d.shapeRows || []) {
+    parts.push(h('div', { class: 'shaperow' }, h('div', { class: 'muted small' }, row.label),
+      h('div', { class: 'shapes' }, ...row.shapes.map((id) => cat.voicings.get(id)).filter(Boolean).map((v) => chordBox(v, { size: 88 })))));
+  }
+  if (d.rhythm && cat.rhythms.get(d.rhythm)) parts.push(rhythmGrid(cat.rhythms.get(d.rhythm)));
+  if (d.playOver) parts.push(h('p', { class: 'small' }, h('strong', {}, 'Play over: '), d.playOver));
   if (d.scale) {
     const sc = cat.scales.get(d.scale);
     parts.push(h('div', { class: 'scalefig' }, h('div', { class: 'muted small' }, `${sc.name} in ${T.pretty(d.scaleRoot)}`), scaleDiagram(sc, d.scaleRoot)));
   }
   if (d.steps?.length) parts.push(h('ol', { class: 'steps' }, ...d.steps.map((s) => h('li', {}, rich(s, cat)))));
   if (d.success) parts.push(h('p', { class: 'success' }, d.success));
+  if (d.links?.length) parts.push(linkList(d.links));
 
   const value = h('input', { type: 'number', inputmode: 'numeric', class: 'value', value: suggest(atom, st) ?? '' });
   if (d.metronome) parts.push(metronome(d.metronome, () => Number(value.value) || atom.start || 80));

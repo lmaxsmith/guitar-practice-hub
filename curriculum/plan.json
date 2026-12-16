@@ -4,59 +4,326 @@
   "goal3": "At band practice, when someone brings an idea or calls a key and changes, find the chords right away and come up with parts on the spot.",
   "goal6": "Sit in on a blues or rock song with family: jump in on rhythm, then take a solo comfortably.",
   "minActiveDays": 3,
-  "capacity": { "notes": 6, "chords": 4, "changes": 4, "progs": 5, "tech": 2, "scales": 1 },
+  "capacity": {
+    "notes": 6,
+    "chords": 4,
+    "changes": 4,
+    "progs": 5,
+    "tech": 2,
+    "scales": 1,
+    "grips": 2,
+    "songs": 1
+  },
   "families": {
-    "notes": { "title": "Note finder", "exercise": "note-finder" },
-    "chords": { "title": "Chord finder", "exercise": "chord-finder" },
-    "changes": { "title": "Chord changes", "exercise": "changes" },
-    "progs": { "title": "Key caller", "exercise": "key-caller" },
-    "tech": { "title": "Rhythm and technique", "exercise": "drill" },
-    "scales": { "title": "Scales", "exercise": "drill" }
+    "notes": {
+      "title": "Note finder",
+      "exercise": "note-finder"
+    },
+    "chords": {
+      "title": "Chord finder",
+      "exercise": "chord-finder"
+    },
+    "changes": {
+      "title": "Chord changes",
+      "exercise": "changes"
+    },
+    "progs": {
+      "title": "Key caller",
+      "exercise": "key-caller"
+    },
+    "tech": {
+      "title": "Rhythm and technique",
+      "exercise": "drill"
+    },
+    "scales": {
+      "title": "Scales",
+      "exercise": "drill"
+    },
+    "grips": {
+      "title": "Progression grips",
+      "exercise": "drill"
+    },
+    "songs": {
+      "title": "Song of the week",
+      "exercise": "drill"
+    }
   },
   "weeks": [
-    { "week": 1, "title": "Home row: the neck map and the first movable shapes",
+    {
+      "week": 1,
+      "title": "Home row: the neck map and the first movable shapes",
       "focus": "Learn where the common notes sit on the low E and A strings, starting with a handful and adding more as they stick. Power chords and barre shapes hang off those roots. Key caller: I–IV–V in the five guitar keys first.",
-      "unlock": ["notes@6", "notes@5", "changes:open", "chords:power6", "chords:power5", "chords:E-major", "chords:A-major", "progs:I-IV-V-I", "tech:downstroke-8ths", "tech:boogie-shuffle", "tech:54-feel", "scale:minpent-1"],
-      "minutes": { "notes": 4, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 5 },
+      "unlock": [
+        "notes@6",
+        "notes@5",
+        "changes:open",
+        "chords:power6",
+        "chords:power5",
+        "chords:E-major",
+        "chords:A-major",
+        "progs:I-IV-V-I",
+        "tech:downstroke-8ths",
+        "tech:boogie-shuffle",
+        "tech:54-feel",
+        "scale:minpent-1",
+        "grip:I-IV-V",
+        "song:back-in-black"
+      ],
+      "minutes": {
+        "notes": 4,
+        "changes": 3,
+        "tech": 3,
+        "chords": 2,
+        "grips": 2,
+        "scales": 2,
+        "progs": 4
+      },
       "listening": [
-        { "artist": "AC/DC (Malcolm Young)", "track": "Back in Black", "listenFor": "How much of the riff is silence. The rhythm part stops dead between hits.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video" },
-        { "artist": "Ramones (Johnny Ramone)", "track": "Blitzkrieg Bop", "listenFor": "All-downstroke eighths on a few power chords, at full speed.", "link": "https://www.youtube.com/results?search_query=Ramones+Blitzkrieg+Bop" }
+        {
+          "artist": "AC/DC (Malcolm Young)",
+          "track": "Back in Black",
+          "listenFor": "How much of the riff is silence. The rhythm part stops dead between hits.",
+          "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video"
+        },
+        {
+          "artist": "Ramones (Johnny Ramone)",
+          "track": "Blitzkrieg Bop",
+          "listenFor": "All-downstroke eighths on a few power chords, at full speed.",
+          "link": "https://www.youtube.com/results?search_query=Ramones+Blitzkrieg+Bop"
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "title": "Minor shapes, the pop progressions, and strumming",
+      "focus": "Minor barre shapes; I–V–vi–IV and the minor moves (i–VII–VI, i–iv–v) as grips and in the key caller; straight-eighth and 'old faithful' strumming with dynamics. Holiday week: short days are fine, and a week with fewer than 3 practice days doesn't count.",
+      "unlock": [
+        "chords:E-minor",
+        "chords:A-minor",
+        "progs:I-V-vi-IV",
+        "progs:i-VII-VI-VII",
+        "progs:i-iv-v-i",
+        "grip:I-V-vi-IV",
+        "grip:minor",
+        "tech:strum-8ths",
+        "tech:strum-old-faithful",
+        "song:seven-nation-army"
+      ],
+      "minutes": {
+        "notes": 3,
+        "changes": 3,
+        "tech": 3,
+        "chords": 3,
+        "grips": 3,
+        "scales": 1,
+        "progs": 4
+      },
+      "listening": [
+        {
+          "artist": "The White Stripes",
+          "track": "Seven Nation Army",
+          "listenFor": "One riff carries the whole song; notice where it turns into chords and how much bigger that sounds.",
+          "link": "https://www.youtube.com/results?search_query=The+White+Stripes+Seven+Nation+Army"
+        },
+        {
+          "artist": "Green Day",
+          "track": "Basket Case",
+          "listenFor": "Power chords that are palm-muted in the verse and ring open for accents: dynamics with one hand position.",
+          "link": "https://www.youtube.com/results?search_query=Green+Day+Basket+Case"
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "title": "Riffs over a vamp, the gallop, and I–vi–IV–V",
+      "focus": "Inventing riffs over the band's Em–Dm vamp, the palm-muted gallop, I–vi–IV–V and the remaining minor moves in the key caller. Holiday week: short days are fine.",
+      "unlock": [
+        "progs:i-VI-VII-i",
+        "progs:i-vii-vamp",
+        "progs:I-vi-IV-V",
+        "tech:gallop",
+        "tech:riff-vamp",
+        "grip:I-vi-IV-V",
+        "song:paranoid"
+      ],
+      "minutes": {
+        "notes": 3,
+        "changes": 2,
+        "tech": 4,
+        "chords": 3,
+        "grips": 3,
+        "scales": 1,
+        "progs": 4
+      },
+      "listening": [
+        {
+          "artist": "Black Sabbath",
+          "track": "Paranoid",
+          "listenFor": "A palm-muted riff doing almost all the work over very few chords.",
+          "link": "https://www.youtube.com/results?search_query=Black+Sabbath+Paranoid"
+        },
+        {
+          "artist": "Iron Maiden",
+          "track": "The Trooper",
+          "listenFor": "The gallop: an eighth and two sixteenths, relentlessly, under everything.",
+          "link": "https://www.youtube.com/results?search_query=Iron+Maiden+The+Trooper"
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "title": "The shuffle and the 12-bar",
+      "focus": "12-bar blues in any key with 7th-chord barre shapes, the shuffle through a full chorus, walking lines between chords; notes on the D string join the neck map.",
+      "unlock": [
+        "progs:12-bar",
+        "changes:7ths",
+        "notes@4",
+        "chords:E-dom7",
+        "chords:A-dom7",
+        "grip:12-bar",
+        "tech:12bar-shuffle",
+        "tech:walk-ups",
+        "song:la-grange"
+      ],
+      "minutes": {
+        "notes": 3,
+        "changes": 3,
+        "tech": 4,
+        "chords": 2,
+        "grips": 3,
+        "scales": 1,
+        "progs": 4
+      },
+      "listening": [
+        {
+          "artist": "ZZ Top",
+          "track": "La Grange",
+          "listenFor": "The boogie shuffle: long–short, never rushed.",
+          "link": "https://www.youtube.com/results?search_query=ZZ+Top+La+Grange"
+        },
+        {
+          "artist": "Chuck Berry",
+          "track": "Johnny B. Goode",
+          "listenFor": "Under the famous lead, the rhythm guitar plays a boogie through a 12-bar. Count the bars.",
+          "link": "https://www.youtube.com/results?search_query=Chuck+Berry+Johnny+B.+Goode"
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "title": "6/8 and open 'cowboy' chords",
+      "focus": "6/8 arpeggios through open chords (the band's Halloween song) and changes that include the small F.",
+      "unlock": [
+        "tech:68-feel",
+        "changes:F",
+        "song:house-of-the-rising-sun"
+      ],
+      "minutes": {
+        "notes": 3,
+        "changes": 4,
+        "tech": 4,
+        "chords": 2,
+        "grips": 2,
+        "scales": 1,
+        "progs": 4
+      },
+      "listening": [
+        {
+          "artist": "The Animals",
+          "track": "House of the Rising Sun",
+          "listenFor": "Picked arpeggios rolling in threes, one chord per bar.",
+          "link": "https://www.youtube.com/results?search_query=The+Animals+House+of+the+Rising+Sun"
+        },
+        {
+          "artist": "Metallica",
+          "track": "Nothing Else Matters",
+          "listenFor": "Open-string arpeggios in a slow triple feel; the same idea with distortion later.",
+          "link": "https://www.youtube.com/results?search_query=Metallica+Nothing+Else+Matters"
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "title": "Riffs locked to the bass",
+      "focus": "Pentatonic riffs that double or answer a bass line; the bass-riff game gets longer.",
+      "unlock": [
+        "notes@3"
+      ],
+      "minutes": {
+        "notes": 3,
+        "chords": 3,
+        "changes": 2,
+        "tech": 3,
+        "scales": 4,
+        "progs": 5
+      },
+      "songs": [
+        {
+          "title": "Sunshine of Your Love",
+          "artist": "Cream",
+          "teaches": "Guitar locked to a bass riff."
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "title": "Odd meter: riffs in five",
+      "focus": "5/4 grouped 3+2 and 2+3; the key caller in 5/4 (the band's Tool-like song).",
+      "unlock": []
+    },
+    {
+      "week": 8,
+      "title": "Triads and the CAGED map",
+      "focus": "Top-string triads for I–IV–V; the five places to play a chord. (Skills to be added.)",
+      "unlock": [
+        "notes@2",
+        "notes@1"
+      ]
+    },
+    {
+      "week": 9,
+      "title": "Downstroke energy and fills",
+      "focus": "Punk-tempo downstrokes, simple fills between chords, dynamics.",
+      "unlock": []
+    },
+    {
+      "week": 10,
+      "title": "The blues scale",
+      "focus": "The ♭5, riffs from pattern 1, call-and-response fills.",
+      "unlock": [
+        "scale:blues-1"
       ],
       "songs": [
-        { "title": "Back in Black", "artist": "AC/DC", "teaches": "Power chords with space.", "playOver": "Stem-split, guitars muted. Play the main riff's E5, D5 and A5.", "link": "https://www.youtube.com/results?search_query=AC%2FDC+Back+in+Black+official+video" }
-      ] },
-    { "week": 2, "title": "Minor shapes and the pop progressions",
-      "focus": "Minor barre shapes; I–V–vi–IV and the minor moves (i–VII–VI, i–iv–v). Holiday week: short days are fine.",
-      "unlock": ["chords:E-minor", "chords:A-minor", "progs:I-V-vi-IV", "progs:i-VII-VI-VII", "progs:i-iv-v-i"],
-      "minutes": { "notes": 3, "chords": 4, "changes": 3, "tech": 3, "scales": 2, "progs": 5 },
-      "songs": [ { "title": "Seven Nation Army", "artist": "The White Stripes", "teaches": "A pared-down riff carrying a whole song." } ] },
-    { "week": 3, "title": "Riffs over a vamp, and the gallop",
-      "focus": "The band's Em–Dm vamp and other minor vamps, I–vi–IV–V, palm-muted gallops. Holiday week: short days are fine.",
-      "unlock": ["progs:i-VI-VII-i", "progs:i-vii-vamp", "progs:I-vi-IV-V", "tech:gallop"],
-      "minutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 4, "scales": 2, "progs": 5 },
-      "songs": [ { "title": "Paranoid", "artist": "Black Sabbath", "teaches": "A riff carrying a song over very few chords." } ] },
-    { "week": 4, "title": "The shuffle and the 12-bar",
-      "focus": "12-bar blues in any key; notes on the D string join the neck map.",
-      "unlock": ["progs:12-bar", "changes:7ths", "notes@4"],
-      "minutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 6 },
-      "songs": [ { "title": "La Grange", "artist": "ZZ Top", "teaches": "Shuffle groove." } ] },
-    { "week": 5, "title": "6/8 and open 'cowboy' chords",
-      "focus": "6/8 arpeggios through open chords (the band's Halloween song).",
-      "unlock": ["tech:68-feel"],
-      "minutes": { "notes": 3, "chords": 3, "changes": 4, "tech": 4, "scales": 1, "progs": 5 },
-      "songs": [ { "title": "House of the Rising Sun", "artist": "The Animals", "teaches": "6/8 with open chords and arpeggios." } ] },
-    { "week": 6, "title": "Riffs locked to the bass",
-      "focus": "Pentatonic riffs that double or answer a bass line; the bass-riff game gets longer.",
-      "unlock": ["notes@3"],
-      "minutes": { "notes": 3, "chords": 3, "changes": 2, "tech": 3, "scales": 4, "progs": 5 },
-      "songs": [ { "title": "Sunshine of Your Love", "artist": "Cream", "teaches": "Guitar locked to a bass riff." } ] },
-    { "week": 7, "title": "Odd meter: riffs in five", "focus": "5/4 grouped 3+2 and 2+3; the key caller in 5/4 (the band's Tool-like song).", "unlock": [] },
-    { "week": 8, "title": "Triads and the CAGED map", "focus": "Top-string triads for I–IV–V; the five places to play a chord. (Skills to be added.)", "unlock": ["notes@2", "notes@1"] },
-    { "week": 9, "title": "Downstroke energy and fills", "focus": "Punk-tempo downstrokes, simple fills between chords, dynamics.", "unlock": [] },
-    { "week": 10, "title": "The blues scale", "focus": "The ♭5, riffs from pattern 1, call-and-response fills.", "unlock": ["scale:blues-1"],
-      "songs": [ { "title": "Pride and Joy", "artist": "Stevie Ray Vaughan", "teaches": "Shuffle rhythm with pentatonic fills (stretch)." } ] },
-    { "week": 11, "title": "Two positions for everything", "focus": "Every progression in two places on the neck.", "unlock": [] },
-    { "week": 12, "title": "Integration and the 3-month check", "focus": "Bass-riff game on band recordings, compare monthly recordings, plan round 2.", "unlock": [] }
+        {
+          "title": "Pride and Joy",
+          "artist": "Stevie Ray Vaughan",
+          "teaches": "Shuffle rhythm with pentatonic fills (stretch)."
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "title": "Two positions for everything",
+      "focus": "Every progression in two places on the neck.",
+      "unlock": []
+    },
+    {
+      "week": 12,
+      "title": "Integration and the 3-month check",
+      "focus": "Bass-riff game on band recordings, compare monthly recordings, plan round 2.",
+      "unlock": []
+    }
   ],
-  "defaultMinutes": { "notes": 3, "chords": 3, "changes": 3, "tech": 3, "scales": 2, "progs": 5 }
+  "defaultMinutes": {
+    "notes": 3,
+    "changes": 3,
+    "tech": 3,
+    "chords": 3,
+    "grips": 2,
+    "scales": 1,
+    "progs": 5
+  },
+  "weekendMinutes": {
+    "songs": 15
+  }
 }

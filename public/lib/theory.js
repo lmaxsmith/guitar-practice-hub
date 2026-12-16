@@ -106,7 +106,7 @@ export function buildVoicings(catalog) {
       let r = fretOf(root, shape.rootString);
       if (r === 0) r = 12;
       const base = shape.quality === 'min' ? MINOR_NAMES[root] : MAJOR_NAMES[root];
-      const suffix = { maj: '', min: 'm', 5: '5' }[shape.quality];
+      const suffix = { maj: '', min: 'm', 5: '5', dom7: '7' }[shape.quality];
       const chord = base + suffix;
       const id = `${chord}/${shape.key}`;
       map.set(id, {

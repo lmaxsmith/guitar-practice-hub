@@ -223,3 +223,15 @@ table.heat td.cell { color: #fff; font-size: .75rem; text-align: center; min-wid
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 70; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--red); color: #fff; }
 @media (min-width: 900px) { .toast { bottom: 24px; } }
+
+/* rhythm grids, shape rows, links */
+.rhythm { display: grid; gap: 2px; margin: 10px 0; max-width: 520px; text-align: center; font-variant-numeric: tabular-nums; }
+.rhythm .rc { font-size: .8rem; color: var(--muted); }
+.rhythm .rc.beat { color: var(--ink); font-weight: 700; }
+.rhythm .rs { font-size: 1.35rem; font-weight: 800; padding: 4px 0; border-radius: 6px; background: var(--panel2); }
+.rhythm .rs.acc { background: var(--accent); color: var(--on-accent); }
+.rhythm .rs.miss { color: var(--muted); font-weight: 400; }
+.popover .rhythm { width: 100%; }
+.shaperow { margin: 8px 0; }
+.links { padding-left: 1.1em; margin: 8px 0; font-size: .92rem; }
+.links li { margin: 4px 0; }

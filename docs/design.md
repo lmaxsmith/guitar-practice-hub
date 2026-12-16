@@ -12,10 +12,14 @@ Generated from `curriculum/catalog.json` by `public/lib/skills.js`. Every skill 
 | chords | `chord:G/E` (G, E-shape barre), `chord:C5/5` | 72 | key weight of the root × shape weight; 12th-fret roots ×0.4 | hit |
 | changes | `change:C/open~G/open` | ~40 | how often the pair is adjacent in the common progressions in the common open-chord keys | value (changes/min ÷ 100) |
 | progs | `prog:I-IV-V-I@Eb` | 96 | progression weight × key weight | hit |
-| tech, scales | `tech:downstroke-8ths`, `scale:minpent-1` | 7 | set by hand | rated (½ self-mark + ½ tempo ÷ target) |
+| tech, scales | `tech:downstroke-8ths`, `scale:minpent-1` | 12 | set by hand | rated (½ self-mark + ½ tempo ÷ target) |
+| grips | `grip:I-V-vi-IV` (a progression as one hand position, both root strings) | 5 | set by hand | rated |
+| songs | `song:paranoid` (weekend only, one at a time) | 5 | by week | rated |
 | apply | `apply:bass-riff`, `apply:monthly-recording` | 2 | – | value / rated |
 
 The weights live in the catalog, so "what's common" is data to argue with, not code. The change-pair priority is computed: for each progression and key in `pairKeys`, every adjacent pair of open chords (counted once per progression and key) adds `progressionWeight × keyWeight`. That puts C–G, D–G, A–D and A–E on top, and the seventh-chord pairs unlock with the 12-bar in week 4.
+
+Strum and pick patterns are data too (`rhythms` in the catalog: counts, strokes, accents) and render as a grid wherever a drill or chip names one. Chord changes that need the small F unlock separately (week 5), as do 7th-chord pairs (week 4).
 
 Voicings are explicit: every chord a drill names resolves to one fret array (`G/open` = 320003; `G/rock` = 320033; `A5/open` = x022xx). Every chord, scale and term in the text is a chip that opens its diagram or definition.
 
@@ -60,7 +64,7 @@ for F in [notes, changes, tech, chords, scales, progs]:          # interleaved o
     progs:         ~6 rounds, weighted, every fresh skill once
     changes:       top ⌈minutes / 1.2⌉ pairs by weight
     tech, scales:  top drill(s) by weight
-weekend: the same blocks × 1.5, plus the bass-riff game and (once a month) the recording
+weekend: the same blocks × 1.25, plus the song of the week (fixed 15 min), the bass-riff game and (once a month) the recording
 ```
 
 **Capacity is the "home row".** Notes start with six: G, A, C, D on the low E string and C, D on the A string. A new one joins only when one of those settles. Same for chord shapes (4), changes (4), keys in the key caller (5). Capacity is tunable in Settings.
@@ -91,5 +95,6 @@ An event is `{t, date, block, ex, obs: [{a: skillId, s | v | r}], …}`. Everyth
 - **Listening to the playing** would make the note finder self-grading. Artifacts can't use the microphone, so it would only work in the self-hosted version.
 - **Targets:** 100 changes/min for open-chord pairs is a guess calibrated on one evening's numbers (70–117). Tune `targets.changes`.
 - **Self-marking honesty:** default is "got it" unless you tap "Missed it". If that inflates scores, flip the default.
-- **Not yet in the catalog:** triads/CAGED (week 8), more scale positions, barre-chord changes, arpeggios. Each is a catalog entry plus a tag in the plan.
+- **Not yet in the catalog (weeks 6 and later):** triads and CAGED (week 8), more scale positions, the blues-scale riffs (week 10), barre-chord changes, arpeggios inside shapes. Each is a catalog entry plus a tag in the plan.
+- **Week focus is unlock-only.** A new week's skills enter as earlier ones in the same family settle; they aren't pushed to the front. If a week's material shows up too slowly, the fix is a focus multiplier per week (not built).
 - **Weights** are judgment calls. Edit them, and the order of everything changes with no code change.

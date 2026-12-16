@@ -151,7 +151,7 @@ export function scaleDiagram(scale, rootName = 'A') {
 
 // ---------------------------------------------------------- reference chips ---
 
-const TOKEN = /\[\[(chord|term|scale):([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+const TOKEN = /\[\[(chord|term|scale|rhythm):([^\]|]+)(?:\|([^\]]+))?\]\]/g;
 
 export function rich(text, cat) {
   const frag = document.createDocumentFragment();
@@ -175,6 +175,7 @@ function refLabel(type, id, cat) {
   if (type === 'chord') return cat.voicings.get(id)?.name || id;
   if (type === 'term') return (cat.terms.get(id)?.title || id).toLowerCase();
   if (type === 'scale') return cat.scales.get(id.split('@')[0])?.name || id;
+  if (type === 'rhythm') return (cat.rhythms.get(id)?.name || id).toLowerCase();
   return id;
 }
 
@@ -200,6 +201,13 @@ export function refContent(ref, cat) {
   } else if (type === 'term') {
     const t = cat.terms.get(id);
     box.append(h('h3', '', t?.title || id), h('p', '', t?.text || ''));
+    if (t?.links?.length) box.append(linkList(t.links));
+  } else if (type === 'rhythm') {
+    const r = cat.rhythms.get(id);
+    if (r) {
+      box.append(h('h3', '', r.name), rhythmGrid(r), h('p', '', r.text));
+      if (r.links?.length) box.append(linkList(r.links));
+    }
   } else if (type === 'scale') {
     const [sid, root = 'A'] = id.split('@');
     const s = cat.scales.get(sid);
@@ -210,6 +218,46 @@ export function refContent(ref, cat) {
     }
   }
   return box;
+}
+
+// A strum or pick pattern: counts on top, strokes below, accents marked.
+export function rhythmGrid(r) {
+  const glyph = { D: '↓', U: '↑', '-': '·', x: '✕' };
+  const grid = document.createElement('div');
+  grid.className = 'rhythm';
+  grid.style.gridTemplateColumns = `repeat(${r.cells.length}, minmax(0, 1fr))`;
+  grid.setAttribute('role', 'img');
+  grid.setAttribute('aria-label', `${r.name}: ${r.cells.join(' ')}`);
+  r.counts.forEach((c, i) => {
+    const e = document.createElement('span');
+    e.className = /^\d$/.test(c) ? 'rc beat' : 'rc';
+    e.textContent = c;
+    grid.append(e);
+  });
+  r.cells.forEach((c, i) => {
+    const e = document.createElement('span');
+    e.className = `rs${(r.accents || []).includes(i) ? ' acc' : ''}${c === '-' ? ' miss' : ''}`;
+    e.textContent = glyph[c] ?? c;
+    grid.append(e);
+  });
+  return grid;
+}
+
+export function linkList(links) {
+  const ul = document.createElement('ul');
+  ul.className = 'links';
+  for (const l of links) {
+    if (!/^https:\/\//.test(l.url)) continue;
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = l.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = l.label;
+    li.append(a);
+    ul.append(li);
+  }
+  return ul;
 }
 
 // One popover for the whole page: tap a chip to open it, tap outside or

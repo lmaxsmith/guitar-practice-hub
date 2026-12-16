@@ -4,7 +4,7 @@ import { buildCatalog, familyAtoms } from './lib/skills.js';
 import { replay, status, chordRollup, dueDate } from './lib/mastery.js';
 import { buildSession, currentWeek, unlockedTags } from './lib/generator.js';
 import { openStorage } from './lib/storage.js';
-import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor } from './lib/diagrams.js';
+import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor, rhythmGrid, linkList } from './lib/diagrams.js';
 import { h, openCaller, openKeyCaller, changesPanel, drillPanel } from './lib/exercises.js';
 import { localToday, isDate, addDays, mondayOf } from './lib/dates.js';
 import * as T from './lib/theory.js';
@@ -134,10 +134,11 @@ function viewToday() {
 
   sess.blocks.forEach((b, i) => parts.push(blockCard(b, i + 1)));
 
-  if (w.listening?.length || w.songs?.length) {
-    parts.push(h('section', { class: 'card' }, h('h2', {}, 'This week’s listening and songs'),
+  const song = (S.cat.raw.songs || []).find((s) => s.week === sess.week);
+  if (w.listening?.length || song) {
+    parts.push(h('section', { class: 'card' }, h('h2', {}, 'This week’s listening'),
       ...(w.listening || []).map((l) => h('p', {}, h('a', { href: l.link, target: '_blank', rel: 'noopener' }, `${l.track} · ${l.artist}`), h('br'), h('span', { class: 'muted' }, l.listenFor))),
-      ...(w.songs || []).map((s) => h('p', {}, h('strong', {}, s.link ? h('a', { href: s.link, target: '_blank', rel: 'noopener' }, s.title) : s.title), ` · ${s.artist}. `, h('span', { class: 'muted' }, [s.teaches, s.playOver].filter(Boolean).join(' '))))));
+      song ? h('p', { class: 'small' }, h('strong', {}, 'Song of the week (weekend session): '), `${song.title} · ${song.artist}. `, h('span', { class: 'muted' }, song.teaches)) : null));
   }
   if (sess.kind === 'weekend') {
     parts.push(h('p', { class: 'center' }, h('button', { class: 'link', type: 'button', onclick: () => { S.kindOverride = { [today]: 'daily' }; render(); } }, 'Short on time? Do a regular 20-minute session instead.')));
@@ -270,7 +271,7 @@ function viewProgress() {
   };
 
   // chord shapes grid
-  const shapes = [['power6', '5', 'Power, root E'], ['power5', '5', 'Power, root A'], ['E-major', 'E', 'E-shape'], ['A-major', 'A', 'A-shape'], ['E-minor', 'E', 'E-shape m'], ['A-minor', 'A', 'A-shape m']];
+  const shapes = [['power6', '5', 'Power, root E'], ['power5', '5', 'Power, root A'], ['E-major', 'E', 'E-shape'], ['A-major', 'A', 'A-shape'], ['E-minor', 'E', 'E-shape m'], ['A-minor', 'A', 'A-shape m'], ['E-dom7', 'E', 'E-shape 7'], ['A-dom7', 'A', 'A-shape 7']];
   const chordGrid = h('div', { class: 'scroll' }, h('table', { class: 'heat' },
     h('thead', {}, h('tr', {}, h('th', {}, 'Shape'), ...T.MAJOR_NAMES.map((n) => h('th', {}, T.pretty(n))))),
     h('tbody', {}, ...shapes.map(([tag, key, label]) => h('tr', {}, h('td', {}, label), ...Array.from({ length: 12 }, (_, root) => {
@@ -299,7 +300,7 @@ function viewProgress() {
       }));
     }))));
 
-  const drillRows = [...familyAtoms(S.cat, 'tech'), ...familyAtoms(S.cat, 'scales'), ...familyAtoms(S.cat, 'apply')].filter((a) => stOf(a.id)).map((a) => {
+  const drillRows = ['tech', 'grips', 'scales', 'songs', 'apply'].flatMap((f) => familyAtoms(S.cat, f)).filter((a) => stOf(a.id)).map((a) => {
     const st = stOf(a.id);
     return h('tr', {}, h('td', {}, a.label), h('td', {}, st.lastValue ?? '—'), h('td', {}, st.best ?? '—'), h('td', {}, a.target ?? '—'), h('td', {}, st.lastRate || '—'), h('td', {}, dueDate(st)));
   });
@@ -322,14 +323,14 @@ function viewProgress() {
     h('header', { class: 'page-head' }, h('h1', {}, 'Progress'), h('p', { class: 'muted' }, `Week ${week} of the plan. Settled = solid or mastered. Colors run red (struggling) to green (mastered); grey is not started.`)),
     h('section', { class: 'card' }, h('h2', {}, 'Overview'),
       table(['Family', 'Learning', 'Solid', 'Mastered', 'Top 20 settled'], [
-        famRow('notes', 'Notes'), famRow('chords', 'Chord shapes'), famRow('changes', 'Changes'), famRow('progs', 'Progressions × keys'), famRow('tech', 'Technique'), famRow('scales', 'Scales')])),
+        famRow('notes', 'Notes'), famRow('chords', 'Chord shapes'), famRow('changes', 'Changes'), famRow('progs', 'Progressions × keys'), famRow('tech', 'Technique'), famRow('grips', 'Progression grips'), famRow('scales', 'Scales'), famRow('songs', 'Songs')])),
     h('section', { class: 'card' }, h('h2', {}, 'Notes on the neck'), h('div', { class: 'neck' }, fretboard({ from: 0, to: 12, heat: noteHeat }))),
     h('section', { class: 'card' }, h('h2', {}, 'Chord shapes by root'), chordGrid),
     h('section', { class: 'card' }, h('h2', {}, 'Chord changes'),
       roll.length ? h('p', {}, h('strong', {}, 'Slowest chords: '), roll.slice(0, 3).map((r) => `${S.cat.voicings.get(r.voicing).name} (avg ${Math.round(r.avg)}/min over ${r.values.length} pair${r.values.length > 1 ? 's' : ''})`).join(' · ')) : null,
       table(['Pair', 'Last', 'Best', 'Fluent', 'Status'], changeRows)),
     h('section', { class: 'card' }, h('h2', {}, 'Key caller: progressions × keys'), keyGrid),
-    h('section', { class: 'card' }, h('h2', {}, 'Technique and scales'), table(['Drill', 'Last', 'Best', 'Goal', 'Last mark', 'Next due'], drillRows)),
+    h('section', { class: 'card' }, h('h2', {}, 'Technique, grips, scales and songs'), table(['Drill', 'Last', 'Best', 'Goal', 'Last mark', 'Next due'], drillRows)),
     h('section', { class: 'card' }, h('h2', {}, 'Time'), table(['Week of', 'Days practised', 'Minutes logged'],
       [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, w.minutes))))),
   );
@@ -338,7 +339,7 @@ function viewProgress() {
 // -------------------------------------------------------------- reference ---
 
 function viewReference() {
-  const tabs = [['chords', 'Open chords'], ['shapes', 'Movable shapes'], ['scales', 'Scales'], ['terms', 'Terms']];
+  const tabs = [['chords', 'Open chords'], ['shapes', 'Movable shapes'], ['scales', 'Scales'], ['rhythms', 'Rhythms'], ['terms', 'Terms']];
   const tabRow = h('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([id, label]) =>
     h('button', { type: 'button', role: 'tab', class: S.refTab === id ? 'tab on' : 'tab', 'aria-selected': String(S.refTab === id), onclick: () => { S.refTab = id; render(true); } }, label)));
   const body = h('div', {});
@@ -370,9 +371,12 @@ function viewReference() {
     body.append(h('div', { class: 'row wrap' }, h('label', { class: 'field' }, h('span', {}, 'Scale'), sSel), h('label', { class: 'field' }, h('span', {}, 'Key'), rSel)),
       h('div', { class: 'neck' }, scaleDiagram(S.cat.scales.get(S.scale), S.scaleRoot)),
       h('p', { class: 'muted' }, 'R marks the root. Move the shape so the R on the low E string sits on your key.'));
+  } else if (S.refTab === 'rhythms') {
+    body.append(h('p', { class: 'muted' }, '↓ down, ↑ up, · a stroke that misses the strings. Highlighted strokes are accented.'),
+      ...[...S.cat.rhythms.values()].map((r) => h('div', { class: 'term' }, h('h3', {}, r.name), rhythmGrid(r), h('p', {}, r.text), r.links?.length ? linkList(r.links) : null)));
   } else {
     body.append(...[...S.cat.terms.values()].sort((a, b) => a.title.localeCompare(b.title)).map((t) =>
-      h('div', { class: 'term' }, h('h3', {}, t.title), h('p', {}, t.text))));
+      h('div', { class: 'term' }, h('h3', {}, t.title), h('p', {}, t.text), t.links?.length ? linkList(t.links) : null)));
   }
   $app.replaceChildren(h('header', { class: 'page-head' }, h('h1', {}, 'Reference')), tabRow, body);
 }
@@ -382,8 +386,8 @@ function viewReference() {
 function tagLabel(tag) {
   const [k, v] = tag.split(/[:@]/);
   if (tag.startsWith('notes@')) return `Notes on the ${T.STRING_NAME[v]} string`;
-  if (k === 'chords') return { power6: 'Power chords, root on low E', power5: 'Power chords, root on A', 'E-major': 'E-shape barre chords', 'A-major': 'A-shape barre chords', 'E-minor': 'E-shape minor barre chords', 'A-minor': 'A-shape minor barre chords' }[v] || tag;
-  if (k === 'changes') return v === 'open' ? 'Open-chord changes' : 'Seventh-chord changes';
+  if (k === 'chords') return { power6: 'Power chords, root on low E', power5: 'Power chords, root on A', 'E-major': 'E-shape barre chords', 'A-major': 'A-shape barre chords', 'E-minor': 'E-shape minor barre chords', 'A-minor': 'A-shape minor barre chords', 'E-dom7': 'E-shape 7th chords', 'A-dom7': 'A-shape 7th chords' }[v] || tag;
+  if (k === 'changes') return { open: 'Open-chord changes', '7ths': 'Seventh-chord changes', F: 'Changes with the small F' }[v] || tag;
   if (k === 'progs') return `${S.cat.progressions.get(v)?.name || v} in every key`;
   return S.cat.atoms.get(tag)?.label || tag;
 }
@@ -400,7 +404,8 @@ function viewPlan() {
       h('p', {}, w.focus),
       w.unlock?.length ? h('p', { class: 'small' }, h('strong', {}, 'Unlocks: '), w.unlock.map(tagLabel).join(' · ')) : null,
       w.minutes ? h('p', { class: 'small muted' }, 'Daily minutes: ' + Object.entries(w.minutes).map(([f, m]) => `${S.plan.families[f]?.title || f} ${m}`).join(', ')) : null,
-      w.songs?.length ? h('p', { class: 'small' }, h('strong', {}, 'Songs: '), w.songs.map((s) => `${s.title} (${s.artist})`).join(' · ')) : null)));
+      ...(S.cat.raw.songs || []).filter((s) => s.week === w.week).map((s) => h('p', { class: 'small' }, h('strong', {}, 'Song: '), `${s.title} (${s.artist}). `, h('span', { class: 'muted' }, s.teaches))),
+      w.songs?.length ? h('p', { class: 'small' }, h('strong', {}, 'Songs to come: '), w.songs.map((s) => `${s.title} (${s.artist})`).join(' · ')) : null)));
 }
 
 // --------------------------------------------------------------- settings ---
