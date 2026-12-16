@@ -1,0 +1,23 @@
+{
+  "_about": "Progressions the games can call. Each step: r = Roman numeral shown, s = semitones above the key root, q = maj | min | 5 (power) | dom7. One step = one chord change; the game sets bars per step.",
+  "progressions": [
+    { "id": "I-IV-V-I", "name": "I–IV–V–I", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "IV", "s": 5, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" }, { "r": "I", "s": 0, "q": "maj" } ] },
+    { "id": "I-V-vi-IV", "name": "I–V–vi–IV", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" }, { "r": "vi", "s": 9, "q": "min" }, { "r": "IV", "s": 5, "q": "maj" } ] },
+    { "id": "I-vi-IV-V", "name": "I–vi–IV–V", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "maj" }, { "r": "vi", "s": 9, "q": "min" }, { "r": "IV", "s": 5, "q": "maj" }, { "r": "V", "s": 7, "q": "maj" } ] },
+    { "id": "12-bar", "name": "12-bar blues", "mode": "major",
+      "steps": [ { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" },
+                 { "r": "IV", "s": 5, "q": "dom7" }, { "r": "IV", "s": 5, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" },
+                 { "r": "V", "s": 7, "q": "dom7" }, { "r": "IV", "s": 5, "q": "dom7" }, { "r": "I", "s": 0, "q": "dom7" }, { "r": "V", "s": 7, "q": "dom7" } ] },
+    { "id": "i-iv-v-i", "name": "i–iv–v–i", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "iv", "s": 5, "q": "min" }, { "r": "v", "s": 7, "q": "min" }, { "r": "i", "s": 0, "q": "min" } ] },
+    { "id": "i-VII-VI-VII", "name": "i–VII–VI–VII", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "VII", "s": 10, "q": "maj" }, { "r": "VI", "s": 8, "q": "maj" }, { "r": "VII", "s": 10, "q": "maj" } ] },
+    { "id": "i-VI-VII-i", "name": "i–VI–VII–i", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "VI", "s": 8, "q": "maj" }, { "r": "VII", "s": 10, "q": "maj" }, { "r": "i", "s": 0, "q": "min" } ] },
+    { "id": "i-vii-vamp", "name": "i–vii vamp (the Em/Dm move)", "mode": "minor",
+      "steps": [ { "r": "i", "s": 0, "q": "min" }, { "r": "♭vii", "s": 10, "q": "min" } ] }
+  ]
+}

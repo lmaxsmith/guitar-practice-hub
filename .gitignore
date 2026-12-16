@@ -1,0 +1,22 @@
+# ---------------------------------------------------------------
+# Three piles. Only pile 1 (app code + curriculum) is committed.
+# ---------------------------------------------------------------
+
+# Pile 2: local media. Downloaded songs, stems, recordings.
+media/
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.aiff
+*.ogg
+
+# Pile 3: personal data. Practice log, schedule state, settings.
+data/
+
+# OS / editor noise
+.DS_Store
+node_modules/
+*.log
+.vscode/
+.idea/
