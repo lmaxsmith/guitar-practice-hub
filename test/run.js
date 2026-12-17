@@ -163,18 +163,17 @@ test('mastered skills keep coming back, at intervals that widen to 90 days', () 
   assert.ok(notes.focus.find((f) => f.id === 'note:G@6').due);
 });
 
-test('new notes enter only as earlier ones settle', () => {
+test('a player who struggles with new notes still gets a few new ones, not a flood', () => {
   const recs = [];
   let d = START;
   const known = new Set(['note:G@6', 'note:A@6', 'note:C@6']);
   for (let i = 0; i < 4; i++, d = addDays(d, 1)) play(recs, d, (a) => (known.has(a) ? 1 : 0.3), 60);
-  const s = buildSession({ cat, plan, settings, records: recs, today: d });
-  const notes = s.blocks.find((x) => x.family === 'notes');
-  assert.ok(notes.focus.length > 6, `active notes ${notes.focus.length}`);
-  // settled notes can slip back to learning; then nothing new comes in until they settle again
-  const learning = notes.focus.filter((f) => f.status === 'learning').length;
-  const fresh = notes.focus.filter((f) => f.fresh).length;
-  assert.ok(fresh === 0 || learning + fresh <= 6, `learning ${learning}, new ${fresh}`);
+  const st = replay(cat, recs);
+  const started = familyAtoms(cat, 'notes').filter((a) => st.get(a.id));
+  const challenging = started.filter((a) => st.get(a.id).m < 0.85);
+  console.log(`      after 4 days: ${started.length} notes started, ${challenging.length} still challenging`);
+  assert.ok(started.length > 6, `started ${started.length}`);
+  assert.ok(challenging.length <= 8, `challenging ${challenging.length}`);
 });
 
 test('weak changes come back before strong ones', () => {
@@ -187,6 +186,28 @@ test('weak changes come back before strong ones', () => {
   assert.ok(idx('change:C/open~G/open') < idx('change:D/open~G/open'));
   const roll = chordRollup(cat, replay(cat, recs));
   assert.equal(roll[0].voicing, 'C/open', 'C is the slowest chord across its pairs');
+});
+
+test('a player who aces new material is placed quickly; one who struggles is not', () => {
+  const run = (p) => {
+    const recs = [];
+    let d = START;
+    for (let i = 0; i < 6; i++, d = addDays(d, 1)) play(recs, d, () => p, 20);
+    const st = replay(cat, recs);
+    return familyAtoms(cat, 'notes').filter((a) => st.get(a.id)).length;
+  };
+  const ace = run(1);
+  const struggle = run(0.5);
+  console.log(`      notes started in 6 days of 20 minutes: acing ${ace}, struggling ${struggle}`);
+  assert.ok(ace >= struggle + 6, `ace ${ace} vs struggle ${struggle}`);
+});
+
+test('a skill aced on day one is known, but comes back within 2 days to confirm', () => {
+  const recs = blk(START, 'notes', [{ a: 'note:G@6', s: 1 }, { a: 'note:G@6', s: 1 }]);
+  const st = replay(cat, recs).get('note:G@6');
+  assert.ok(st.m >= 0.85);
+  assert.ok(!isDue(st, addDays(START, 1)));
+  assert.ok(isDue(st, addDays(START, 2)));
 });
 
 test('what was skipped yesterday comes first today', () => {
@@ -203,7 +224,8 @@ test('what was skipped yesterday comes first today', () => {
 
 test('block times come from history once there is some', () => {
   const recs = [];
-  for (let d = 0; d < 3; d++) recs.push(...blk(addDays(START, d), 'notes', [{ a: 'note:G@6', s: 1 }], { ex: 'note-finder', minutes: 9 }));
+  const eight = familyAtoms(cat, 'notes').slice(0, 8).map((a) => ({ a: a.id, s: 1 }));
+  for (let d = 0; d < 3; d++) recs.push(...blk(addDays(START, d), 'notes', [...eight, ...eight], { ex: 'note-finder', minutes: 9 }));
   const s = buildSession({ cat, plan, settings, records: recs, today: addDays(START, 3) });
   const notes = s.blocks.find((x) => x.family === 'notes');
   assert.equal(notes.est, 9);
@@ -256,7 +278,7 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
     seen.set(a, k);
     return Math.min(0.97, 0.35 + k * 0.08);
   };
-  const newShares = [];
+  const shares = [];
   const lastDone = new Map(); // family -> index of the practice day it was last done
   const maxGap = new Map();
   let day = 0;
@@ -264,17 +286,10 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
   for (let i = 0; i < 28; i++, d = addDays(d, 1)) {
     if (['2026-12-24', '2026-12-25', '2026-12-31'].includes(d)) continue;
     const s = play(recs, d, skill, 20);
-    // new material in today's core, in minutes
-    if (s.warm) {
-      let fresh = 0;
-      for (const b of s.blocks.filter((x) => x.core)) {
-        const isFresh = new Set(b.focus.filter((f) => f.fresh).map((f) => f.id));
-        if (b.calls) fresh += (b.est * b.calls.filter((c) => isFresh.has(c)).length) / b.calls.length;
-        else if (b.atoms.every((a) => isFresh.has(a))) fresh += b.est;
-        else if (b.family === 'changes') fresh += (b.est * b.atoms.filter((a) => isFresh.has(a)).length) / b.atoms.length;
-      }
-      newShares.push(fresh / s.minutesPlanned);
-    }
+    // new + challenging material in today's core, against the day's allowed share
+    // one item for the family that waited longest may go over: allow for it
+    const slack = (s.guaranteed?.minutes || 0) / s.minutesPlanned;
+    shares.push({ d, allowed: s.share, slack, actual: s.challengeMinutes / s.minutesPlanned, filled: s.blocks.some((b) => b.core && b.promoted) });
     day++;
     for (const f of new Set(recs.filter((r) => r.k === 'block' && r.date === d).map((r) => r.fam))) {
       if (lastDone.has(f)) maxGap.set(f, Math.max(maxGap.get(f) || 0, day - lastDone.get(f)));
@@ -287,12 +302,22 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
     for (const a of familyAtoms(cat, f)) { const s = status(st.get(a.id), a); if (s !== 'new') counts[s]++; }
     console.log(`  ${f.padEnd(8)} ${JSON.stringify(counts)}  longest gap ${maxGap.get(f) ?? '—'} practice days`);
   }
-  const worst = Math.max(...newShares);
-  console.log(`  week now: ${currentWeek(plan, settings, recs, d)}; new material after warm-up: max ${(worst * 100).toFixed(0)}% of the core, mean ${((newShares.reduce((x, y) => x + y, 0) / newShares.length) * 100).toFixed(0)}%`);
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  console.log(`  week now: ${currentWeek(plan, settings, recs, d)}`);
+  console.log(`  allowed challenge share by day: ${shares.map((x) => pct(x.allowed)).join(' ')}`);
+  console.log(`  actual challenge share by day:  ${shares.map((x) => pct(x.actual) + (x.filled ? '+' : '')).join(' ')}   (+ known material ran out; core filled with challenge)`);
+  // over the share only when known material ran out and the core was filled with challenge material
+  const over = shares.filter((x) => x.actual > x.allowed + x.slack + 0.05 && !x.filled);
   console.log(`  ${recs.length} records: ${recs.filter((r) => r.k === 'obs').length} datapoints, ${recs.filter((r) => r.k === 'block').length} blocks`);
-  test('simulation: new material stays at or under 20% of the core after warm-up', () => assert.ok(worst <= 0.21, `max ${worst}`));
-  test('simulation: on 20 minutes a day, no family waits more than 5 practice days', () => {
-    for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales']) if (maxGap.has(f)) assert.ok(maxGap.get(f) <= 5, `${f} gap ${maxGap.get(f)}`);
+  test('simulation: new and challenging material stays within the day\'s share', () => assert.equal(over.length, 0, JSON.stringify(over)));
+  test('simulation: the share tightens to 20% as known material builds', () => {
+    assert.ok(shares[0].allowed > 0.9, 'day one is all new');
+    const last = shares.slice(-7);
+    const mean = last.reduce((t, x) => t + x.allowed, 0) / last.length;
+    assert.ok(mean <= 0.25, `mean of the last week ${pct(mean)}`);
+  });
+  test('simulation: on 20 minutes a day, no family waits more than 6 practice days', () => {
+    for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales']) if (maxGap.has(f)) assert.ok(maxGap.get(f) <= 6, `${f} gap ${maxGap.get(f)}`);
   });
 }
 

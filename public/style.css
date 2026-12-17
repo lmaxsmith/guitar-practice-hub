@@ -16,6 +16,10 @@
   --red: #cf5146;
   --blue: #3b7dd8;
   --heat-none: light-dark(#e4d7c2, #3a2c22);
+  --cal1: light-dark(#9be9a8, #0e4429);
+  --cal2: light-dark(#40c463, #006d32);
+  --cal3: light-dark(#30a14e, #26a641);
+  --cal4: light-dark(#216e39, #39d353);
   --radius: 12px;
 }
 :root[data-theme=light] { color-scheme: light; }
@@ -247,3 +251,25 @@ table.heat td.cell.none { color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; font-size: .85rem; }
 .legend .lg { display: inline-flex; align-items: center; gap: 6px; }
 .legend .sw { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* practice calendar */
+.cal-row { display: flex; align-items: flex-start; }
+.cal-days { flex: none; }
+.cal-scroll { padding-bottom: 4px; flex: 1; }
+.cal { display: block; }
+.cal-label { font-size: 10px; fill: var(--muted); }
+.cal-cell { stroke: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .04)); stroke-width: 1; cursor: pointer; outline: none; }
+.cal-cell:focus-visible { stroke: var(--accent); stroke-width: 2; }
+.cal-cell.picked { stroke: var(--ink); stroke-width: 2; }
+.cal-0 { fill: var(--heat-none); }
+.cal-1 { fill: var(--cal1); }
+.cal-2 { fill: var(--cal2); }
+.cal-3 { fill: var(--cal3); }
+.cal-4 { fill: var(--cal4); }
+.cal-today { stroke: var(--muted); stroke-width: 1.5; }
+.cal-legend { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: .8rem; color: var(--muted); }
+.cal-legend .sq { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.cal-detail { margin: 8px 0 0; min-height: 1.4em; }
+.cal-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; margin: 0 0 12px; }
+.cal-stats b { font-size: 1.05rem; display: block; line-height: 1.2; }
+.cal-stats span { font-size: .75rem; color: var(--muted); line-height: 1.2; display: block; }

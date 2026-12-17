@@ -58,11 +58,11 @@ The repo holds nothing personal, so it can be public. `.gitignore` enforces the 
 ## Using it
 
 - **Today** is a list longer than your daily minutes, most urgent first: whatever has waited longest and needs the most work. The top is the **core** (about 20 minutes, sized from how long each block has actually taken you); below the divider is extra for days you have time. Stop wherever you stop: what you skipped comes up first next time. Weekends run longer and add the song of the week, the bass-riff game and, once a month, a recording.
-- **★ marks a skill that's new today; ↻ a settled skill that's due for review.** After your first 5 practice days, new material is at most 20% of the core; the rest is review. Mastered skills keep coming back, at intervals that widen to every 3 months.
+- **★ marks a skill that's new today; ↻ a settled skill that's due for review.** Once there's enough material you already play well to fill most of a session, new or still-challenging material is held to 20% of the core. It gets there gradually and from your own scores: anything you ace on arrival counts as known, so a player who already knows the basics moves through them fast. Mastered skills keep coming back, at intervals that widen to every 3 months.
 - **Every datapoint is logged with its time:** each note call, each chord pair's count, each tempo mark, and the start and end of each block. Progress over time can be charted from that (charts are next).
 - **Note and chord finder:** a count to find it with the string lit up, then a count showing the answer. Tap *Missed it* when you didn't get there; fix any call at the end before saving.
 - **Any underlined chord, scale or term** opens its diagram or definition. **Reference** has them all.
-- **Progress** shows every skill: a heatmap of the neck, chord shapes by root, your slowest chords, progressions by key, tempos.
+- **Progress** opens with a practice calendar (a square per day, greener for more practice time), then every skill: a heatmap of the neck, chord shapes by root, your slowest chords, progressions by key, tempos.
 - **Plan** shows what each week unlocks. A week only counts once it has 3 practice days, so missed weeks pause the plan instead of breaking it.
 
 ## The curriculum is data

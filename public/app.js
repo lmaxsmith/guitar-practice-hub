@@ -4,6 +4,7 @@ import { buildCatalog, familyAtoms } from './lib/skills.js';
 import { replay, status, chordRollup, dueDate } from './lib/mastery.js';
 import { buildSession, currentWeek, unlockedTags } from './lib/generator.js';
 import { normalize, blockRecords, sessionRecord, uid } from './lib/records.js';
+import { practiceCalendar, streaks } from './lib/calendar.js';
 import { openStorage } from './lib/storage.js';
 import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor, rhythmGrid, linkList } from './lib/diagrams.js';
 import { h, openCaller, openKeyCaller, changesPanel, drillPanel } from './lib/exercises.js';
@@ -156,9 +157,12 @@ function viewToday() {
   if (S.store.warning) parts.push(h('div', { class: 'note warn' }, S.store.warning));
   parts.push(sessionTimer(today));
 
-  parts.push(h('p', { class: 'muted small' }, sess.warm
-    ? `Most urgent first: whatever has waited longest and needs the most work. New material is at most ${Math.round(sess.rules.newShare * 100)}% of the core; the rest is review. Mastered skills still come back, just rarely.`
-    : `Most urgent first: whatever has waited longest and needs the most work. Your first ${sess.rules.warmupDays} practice days are mostly new material; after that, new material is capped at ${Math.round(sess.rules.newShare * 100)}%.`));
+  const sharePct = Math.round(sess.share * 100);
+  const floorPct = Math.round(sess.rules.newShare * 100);
+  parts.push(h('p', { class: 'muted small' }, `Most urgent first: whatever has waited longest and needs the most work. `,
+    sharePct > floorPct
+      ? `Today up to ${sharePct}% of the core can be new or still-challenging material, because ${Math.round(sess.knownFill * 100)}% of it can be filled with things you already play well. That tightens toward ${floorPct}% as more of it is under your fingers. Anything you ace on arrival counts as known.`
+      : `New and still-challenging material is held to ${floorPct}% of the core; the rest is things you already play well. Anything you ace on arrival counts as known. Mastered skills still come back, just rarely.`));
   let shownCut = false;
   sess.blocks.forEach((b, i) => {
     if (!b.core && !shownCut) {
@@ -369,6 +373,7 @@ function viewProgress() {
 
   $app.replaceChildren(
     h('header', { class: 'page-head' }, h('h1', {}, 'Progress'), h('p', { class: 'muted' }, `Week ${week} of the plan. Settled = solid or mastered. Colors run red (struggling) to green (mastered); grey is not started.`)),
+    calendarCard(today),
     h('section', { class: 'card' }, h('h2', {}, 'Overview'),
       table(['Family', 'Learning', 'Solid', 'Mastered', 'Top 20 settled'], [
         famRow('notes', 'Notes'), famRow('chords', 'Chord shapes'), famRow('changes', 'Changes'), famRow('progs', 'Progressions × keys'), famRow('tech', 'Technique'), famRow('grips', 'Progression grips'), famRow('scales', 'Scales'), famRow('songs', 'Songs')])),
@@ -383,6 +388,39 @@ function viewProgress() {
       table(['Week of', 'Days practised', 'Minutes on task', 'Minutes logged', 'Datapoints'],
         [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, Math.round(w.onTask / 60)), h('td', {}, loggedIn(wk)), h('td', {}, w.points))))),
   );
+}
+
+// GitHub-style: a square per day, greener for more practice time.
+function calendarCard(today) {
+  const goal = S.settings.dailyMinutes ?? 20;
+  const detail = h('p', { class: 'small cal-detail' }, 'Tap a day for details.');
+  const { el, labels, days } = practiceCalendar({
+    records: S.records, today, goal,
+    onPick: (d, x, text) => {
+      el.querySelectorAll('.picked').forEach((r) => r.classList.remove('picked'));
+      el.querySelector(`[data-date="${d}"]`)?.classList.add('picked');
+      const fams = x ? [...x.fams].map((f) => S.plan.families[f]?.title || f) : [];
+      detail.textContent = fams.length ? `${text}. ${fams.join(', ')}.` : text;
+    },
+  });
+  const active = [...days.values()].filter((x) => x.minutes || x.points);
+  const total = active.reduce((s, x) => s + x.minutes, 0);
+  const st = streaks(days, today);
+  const stat = (value, label) => h('div', {}, h('b', {}, value), h('span', {}, label));
+  const scroller = h('div', { class: 'scroll cal-scroll' }, el);
+  requestAnimationFrame(() => { scroller.scrollLeft = scroller.scrollWidth; });
+  const sq = (lvl) => h('span', { class: 'sq', style: `background:${lvl ? `var(--cal${lvl})` : 'var(--heat-none)'}` });
+  return h('section', { class: 'card' }, h('h2', {}, 'Practice days'),
+    h('div', { class: 'cal-stats' },
+      stat(active.length, active.length === 1 ? 'day practised' : 'days practised'),
+      stat(total >= 120 ? `${(total / 60).toFixed(1)} h` : `${total} min`, 'in total'),
+      stat(`${st.current} day${st.current === 1 ? '' : 's'}`, 'current streak'),
+      stat(`${st.longest} day${st.longest === 1 ? '' : 's'}`, 'longest streak')),
+    h('div', { class: 'cal-row' }, labels, scroller),
+    h('div', { class: 'cal-legend', title: `Under ${goal / 2} min, ${goal / 2}–${goal}, ${goal}–${goal * 2}, ${goal * 2}+ (your daily goal is ${goal})` },
+      'Less', sq(0), sq(1), sq(2), sq(3), sq(4), 'More',
+      h('span', {}, ` · under ${goal / 2} min, ${goal / 2}–${goal}, ${goal}–${goal * 2}, ${goal * 2}+`)),
+    detail);
 }
 
 function legend(source) {

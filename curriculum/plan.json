@@ -327,9 +327,11 @@
     "songs": 15
   },
   "rules": {
-    "_about": "After warmupDays practice days, new material is at most newShare of the core session; the rest is review. Mastered skills keep coming back at widening intervals (up to maxReviewDays).",
+    "_about": "A started skill scoring knownAt or better is known; below that it is challenging. New plus challenging material gets at most max(newShare, 1 - knownFill) of the core, where knownFill is how much of the core known material could fill: it starts near the whole session and tightens to newShare as known material builds. A new skill costs its time times the share of the last placementWindow new skills in its family that were below knownAt on their first day (at least minHardness), so a player who aces new material moves fast. Mastered skills keep coming back at intervals that widen to maxReviewDays.",
     "newShare": 0.2,
-    "warmupDays": 5,
+    "knownAt": 0.85,
+    "placementWindow": 6,
+    "minHardness": 0.15,
     "maxReviewDays": 90
   }
 }

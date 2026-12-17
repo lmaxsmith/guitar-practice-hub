@@ -14,6 +14,9 @@ export const RATE = { nailed: 1, ok: 0.6, struggled: 0.2 };
 export const ALPHA = { hit: 0.35, value: 0.5, rated: 0.5 };
 export const SOLID = 0.8;
 export const MASTERED = 0.92;
+// "Known": performing well right now, however recently it was introduced.
+// Below this a started skill is "challenging".
+export const KNOWN = 0.85;
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
@@ -86,27 +89,43 @@ export function status(st, atom) {
 
 // Days until a skill comes back. Mastered skills never drop out: they come
 // back after 14 days, then 28, 56, up to maxDays, doubling with each review
-// that stays at 0.85 or better.
-export function intervalDays(m, streak = 0, maxDays = 90) {
-  if (m < 0.6) return 1;
-  if (m < 0.8) return 2;
-  if (m < 0.9) return 4;
-  if (m < 0.95) return 7;
-  return Math.min(maxDays, 14 * 2 ** Math.max(0, streak - 3));
+// that stays at 0.85 or better. A skill aced the first time still has to
+// prove it after a night's sleep: back within 2 days after its first day,
+// within 7 after its second.
+export function intervalDays(m, streak = 0, maxDays = 90, nDays = 99) {
+  let d;
+  if (m < 0.6) d = 1;
+  else if (m < 0.8) d = 2;
+  else if (m < 0.9) d = 4;
+  else if (m < 0.95) d = 7;
+  else d = Math.min(maxDays, 14 * 2 ** Math.max(0, streak - 3));
+  if (nDays <= 1) return Math.min(d, 2);
+  if (nDays === 2) return Math.min(d, 7);
+  return d;
 }
 
+const interval = (st) => intervalDays(st.m, st.streak, 90, st.days.size);
+
 export function dueDate(st) {
-  return st ? addDays(st.last, intervalDays(st.m, st.streak)) : null;
+  return st ? addDays(st.last, interval(st)) : null;
 }
 
 export function isDue(st, today) {
-  return !!st && diffDays(st.last, today) >= intervalDays(st.m, st.streak);
+  return !!st && diffDays(st.last, today) >= interval(st);
+}
+
+export const isKnown = (st) => !!st && st.n > 0 && st.m >= KNOWN;
+
+// Mean score on the skill's first day: a skill aced on arrival wasn't really new.
+export function firstDayMean(st) {
+  const d = st?.days.get(st.first);
+  return d ? d.sum / d.n : null;
 }
 
 // How much this skill needs practice today, 0..~1.2.
 export function need(st, today) {
   if (!st || st.n === 0) return 1;
-  const ratio = Math.max(0, diffDays(st.last, today)) / intervalDays(st.m, st.streak);
+  const ratio = Math.max(0, diffDays(st.last, today)) / interval(st);
   return (1 - st.m) * 0.8 + 0.2 * Math.min(1, ratio) + (ratio > 1 ? 0.2 * Math.min(1, ratio - 1) : 0);
 }
 

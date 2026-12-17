@@ -5,7 +5,7 @@
 import * as T from './theory.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-function svg(tag, attrs = {}, text) {
+export function svg(tag, attrs = {}, text) {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
   if (text != null) el.textContent = text;

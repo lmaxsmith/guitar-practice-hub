@@ -55,11 +55,18 @@ interval(m, streak) = 1 day    m < 0.6
 streak = consecutive most recent practice days on this skill averaging ≥ 0.85
 ```
 
-So a mastered note comes back after 2 weeks, then 4, 8, and then every 3 months for good. A bad review resets the streak and pulls it back in.
+So a mastered note comes back after 2 weeks, then 4, 8, and then every 3 months for good. A bad review resets the streak and pulls it back in. A skill also has to survive a night's sleep: whatever its score, it comes back within 2 days after its first day and within 7 after its second.
 
 ## 3. The generator (`public/lib/generator.js`)
 
 Assume the player won't finish. The list is longer than the daily minutes on purpose; the top of it is the **core** and it is ordered so that whatever was skipped today comes up first tomorrow.
+
+**Known, challenging, new.** A started skill scoring `knownAt` (0.85) or better right now is *known*, however recently it was introduced; below that it is *challenging*; a skill never seen is *new*. The educator's rule (80% review, 20% new) is applied as **80% known, at most 20% new or still challenging**, and it is reached gradually, from how the player actually plays:
+
+- **The share follows the known material.** Challenge share = `max(newShare, 1 − knownFill)`, where `knownFill` is how much of the core the player's known material could fill. Day one is 100% new; the share tightens toward 20% as material gets under the fingers. A week that unlocks new families loosens it again for a few days.
+- **Acing a new skill places it.** A new skill that scores ≥ 0.85 on its first day is known at once: it doesn't use a capacity slot and it barely counts against the share. It still comes back within 2 days to confirm (then within 7, then the normal intervals).
+- **Hardness per family.** Each family tracks how many of its last 6 new skills were below 0.85 on their first day (starting from one imagined hard skill, so a single easy one doesn't open the gates). A new skill costs its time × that hardness (at least 0.15). When fewer than half turn out hard, capacity grows by `0.5 / hardness` (up to 3.3×). So a player who already knows the basics moves through them as fast as they can show it, and a struggling player gets a few new skills at a time.
+- **Nothing starves.** Each day, the family that has gone longest without practice (skipped on at least the last 2 practice days, or never started) gets its first item regardless of the budget, and keeps its place in the core.
 
 ```
 states  = replay(log, before = today)            # frozen for the day: reloading never reshuffles
@@ -67,43 +74,42 @@ week    = 1 + completed calendar weeks with ≥ 3 practice days
 pool[F] = skills of family F whose tags the plan has unlocked by `week`
 
 1. per family F:
-    introduced = pool[F] with observations
-    learning   = introduced with status 'learning'
-    fresh      = next skills of pool[F] by priority, while |learning| + |fresh| < capacity[F]
-    due        = introduced skills whose review interval has passed (mastered ones included)
-    weight(a)  = priority(a) × (need(a) + 0.05) × (1.5 if due)
-    need(a)    = 0.8 × (1 − m) + 0.2 × min(1, daysSince / interval) + overdue bonus
+    introduced  = pool[F] with observations
+    challenging = introduced with m < knownAt;   known = introduced with m ≥ knownAt
+    hardness(F) = (hard among the last 6 introduced + 1) / (count + 1), at least 0.15
+    capacity    = capacity[F] × max(1, 0.5 / hardness(F))
+    fresh       = next skills of pool[F] by priority, while |challenging| + |fresh| < capacity
+    due         = introduced skills whose review interval has passed (mastered ones included)
+    weight(a)   = priority(a) × (need(a) + 0.05) × (1.5 if due)
     the most overdue review is put first, so it always makes the block
-    urgency(F) = staleness(d) × mean weight of the top 5 × √(plan minutes / 3)
-    staleness(d) = 1 + 0.5d + 0.15d²,  d = days since F was last practised (7 if never, capped at 10)
-
+    urgency(F)  = staleness(d) × mean weight of the top 5 × √(plan minutes / 3)
+    staleness(d) = 1 + 0.5d + 0.15d²,  d = practice days since F was last practised + 1 (7 if never, capped at 10)
 2. sort families by urgency                           # waiting grows faster than linearly: nothing sits at the bottom
-3. new material (after the warm-up, rules.warmupDays = 5 practice days):
-    tentative core = families from the top whose blocks fit the daily minutes
-    budget = rules.newShare (0.2) × core minutes      # and separately 0.2 × the extras
-    new items take turns, one per family per round, starting with the family
-    that has gone longest without anything new, until the budget runs out
-    the song of the week applies known skills, so it doesn't count as new
+3. challenge share and grants:
+    core families = those whose blocks fit the daily minutes (re-planned until stable, below)
+    share  = max(newShare, 1 − knownFill(core families))
+    budget = share × core minutes; the extras get share × their own minutes
+    the longest-waiting family gets its first item free (one a day)
+    challenging, then new, items take turns, one per family per round, in urgency order:
+      challenging item: its time; new item: its time × hardness(F); the song of the week: free
+    budget left over buys extra calls on granted items (early on, most of each block)
 4. blocks, in urgency order:
-    notes, chords: N calls, weighted sample of introduced skills; each allowed new skill twice; every due review at least once
-    progs:         ~6 rounds, same rules, a new key once
-    changes:       top ⌈minutes / 1.2⌉ pairs; new pairs only as allowed
-    tech, scales, grips, songs: top drill(s); a new drill past the budget becomes an extra
-    before the warm-up ends, new items also fill the random calls; after it, only their own slots
+    notes, chords, progs: granted challenge calls + known calls (each known item at most 4×, keys 2×);
+                          due reviews keep their calls; a block short of known material runs short
+    changes: granted pairs + known pairs
+    tech, scales, grips, songs: top drill(s); a challenging or new drill without a grant becomes an extra
 5. estimate each block: median of the last 5 runs of that family (from the block records), else a formula
-   (calls × 8 beats at 60 bpm, 80 s per changes pair, 4 min a drill, 15 min a song)
+   (calls × 8 beats at 60 bpm, 80 s per changes pair, 4 min a drill, 15 min a song), scaled to the block's size
 6. core = blocks from the top while the total fits the daily minutes (always at least one);
-   everything after the divider is "if you have time", still in urgency order
-   if the core ends short and new material tops 20% of it, whole new-material blocks move to the extras
+   if challenge material tops the share, whole challenge blocks move to the extras;
+   if known material runs out before the core is full, challenge blocks fill it after all
+   (the ratio applies once there is enough known material); then plan again with the families
+   that actually made the core, until it settles
 weekend: the same blocks × 1.25 with a 60-minute core, plus the song of the week (fixed 15 min),
 the bass-riff game and (once a month) the recording
 ```
 
-The simulation in `npm test` plays 4 weeks of 20-minute days and never touches the extras. Results to watch: new material after the warm-up stays ≤ 20% of the core (mean about 7%), and no weekday family waits more than 5 practice days (most come back within 3).
-
-**Capacity is the "home row".** Notes start with six: G, A, C, D on the low E string and C, D on the A string. A new one joins only when one of those settles. Same for chord shapes (4), changes (4), keys in the key caller (5). Capacity is tunable in Settings.
-
-**The catch-up rule from v1 is gone.** The plan only steers (which families unlock, how the minutes split); the scores decide what you practise. A missed day just means the priority list advances later, and a missed week doesn't count toward the plan's weeks. Nothing is "behind".
+The simulation in `npm test` plays 4 weeks of 20-minute days and never touches the extras. A typical run (allowed challenge share by day): `100% 81% 100% 48% 53% 79% 79% 64% 53% 38% 71% 63% 38% 37% 20% 22% 43% 20% 20% 30% 20% 20% 20% 20% 20%`; the bumps are weeks that unlock new material. Checked across 14 random seeds: the core stays within the day's share (allowing 5 points and the one guaranteed item), the share averages ≤ 25% over the last week, and no family waits more than 6 practice days (most come back within 3). Separately, a player who aces everything starts 24 notes in 6 days; one who struggles starts 6–8.
 
 ## 4. Exercises
 
@@ -143,7 +149,7 @@ session  time logged with the timer or typed in
 
 Older entries (`{t, date, block, ex, obs[]}` and `{type:'session', minutes}`) are converted on load with deterministic ids (`m:<t>:<block>[:<i>]`), so an old copy and its converted copy never count twice. A converted block starts where the previous one ended that day (within 45 minutes), otherwise its guessed length before it ended, and its datapoints are spread evenly through it.
 
-Charts aren't built yet. Everything they need is in the log: datapoints per skill over time (`obs.a`, `obs.t`, `obs.s`), time on task per family and day (`block.fam`, `block.sec`), and sessions (`session` records and `obs.session`).
+The first chart is the **practice calendar** on Progress (`public/lib/calendar.js`): a square per day, Monday on top, greener for more time. A day's time is the larger of the minutes logged with the timer and the time inside exercise blocks; the levels are under half the daily goal, under the goal, under twice it, and twice or more. Tapping a day shows its minutes, datapoints and families. Other charts aren't built yet. Everything they need is in the log: datapoints per skill over time (`obs.a`, `obs.t`, `obs.s`), time on task per family and day (`block.fam`, `block.sec`), and sessions (`session` records and `obs.session`).
 
 ## 6. Open questions
 
@@ -152,6 +158,7 @@ Charts aren't built yet. Everything they need is in the log: datapoints per skil
 - **Self-marking honesty:** default is "got it" unless you tap "Missed it". If that inflates scores, flip the default.
 - **Not yet in the catalog (weeks 6 and later):** triads and CAGED (week 8), more scale positions, the blues-scale riffs (week 10), barre-chord changes, arpeggios inside shapes. Each is a catalog entry plus a tag in the plan.
 - **Charts over time** are the next step: per skill (m over time), per family (time on task and settled count per week), per session.
-- **The 20% rule counts minutes, not items.** A new 4-minute drill uses the whole day's budget on a 20-minute day, so drills and notes take turns getting new material. Raise the daily minutes or `rules.newShare` in `plan.json` if new material comes too slowly.
+- **"Challenging" counts toward the 20%.** The educator's version put "reviewing and improving" in the 80%; this follows Logan's reading (80% known, 20% new or still challenging). If struggling skills get too little time, the alternative is to count challenging skills as review and cap only truly new material. One flag in `rules` would switch it.
+- **The 0.85 line is a guess.** It decides what counts as known, what counts as aced on arrival, and the capacity rule. Tune `rules.knownAt`.
 - **Week focus is unlock-only.** A new week's skills enter as earlier ones in the same family settle; they aren't pushed to the front. If a week's material shows up too slowly, the fix is a focus multiplier per week (not built).
 - **Weights** are judgment calls. Edit them, and the order of everything changes with no code change.
