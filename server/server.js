@@ -55,10 +55,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ping') return send(res, 200, { ok: true });
     if (p === '/api/events' && req.method === 'GET') return send(res, 200, { events: store.readEvents() });
     if (p === '/api/events' && req.method === 'POST') {
-      const ev = await readBody(req);
-      if (!ev || typeof ev.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date)) return send(res, 400, { error: 'event needs a YYYY-MM-DD date' });
-      store.append(ev);
-      return send(res, 200, { ok: true });
+      const body = await readBody(req);
+      const recs = Array.isArray(body.records) ? body.records : [body];
+      if (!recs.every((r) => r && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date))) return send(res, 400, { error: 'every record needs a YYYY-MM-DD date' });
+      for (const r of recs) store.append(r);
+      return send(res, 200, { ok: true, count: recs.length });
     }
     if (p === '/api/settings' && req.method === 'GET') return send(res, 200, store.readSettings());
     if (p === '/api/settings' && req.method === 'POST') {

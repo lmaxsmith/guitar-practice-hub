@@ -1,6 +1,8 @@
-// Exercise runners. Each one ends by calling onSave(obs), where obs is a
-// list of per-skill observations: {a: skillId, s: 0|1} for got/missed,
-// {a, v: number} for a measurement, {a, r: 'nailed'|'ok'|'struggled', v?}.
+// Exercise runners. Each one ends by calling onSave(obs, meta): obs is a
+// list of per-skill datapoints, each with the time it happened (t, ms):
+// {a: skillId, s: 0|1, t} for got/missed, {a, v: number, t} for a
+// measurement, {a, r: 'nailed'|'ok'|'struggled', v?, t}. meta carries the
+// block's start and end times (ms) and the tempo or settings used.
 
 import { transport, click, bass, beep, at, audio } from './audio.js';
 import { chordBox, fretboard, scaleDiagram, rich, rhythmGrid, linkList } from './diagrams.js';
@@ -63,7 +65,7 @@ export function metronome(cfg, getBpm) {
   return h('div', { class: 'tool' }, btn, sub, dots);
 }
 
-export function countdown(seconds, onEnd) {
+export function countdown(seconds, onEnd, onStart) {
   const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const label = h('span', { class: 'timer' }, fmt(seconds));
   const btn = h('button', { class: 'btn', type: 'button' }, `Start ${fmt(seconds)}`);
@@ -71,6 +73,7 @@ export function countdown(seconds, onEnd) {
   btn.onclick = () => (iv ? stop() : start());
   function start() {
     stopActive();
+    onStart?.();
     beep(audio().currentTime + 0.05, 660, 0.15);
     const end = Date.now() + seconds * 1000;
     iv = setInterval(() => {
@@ -144,7 +147,7 @@ function resultsGrid(items, onSave, saveLabel = 'Save results') {
   const save = h('button', { type: 'button', class: 'btn primary big' }, saveLabel);
   save.onclick = () => {
     save.disabled = true;
-    onSave(items.map((x) => ({ a: x.a, s: x.s })));
+    onSave(items.map((x) => ({ a: x.a, s: x.s, t: x.t })));
   };
   wrap.append(summary, grid, save);
   return wrap;
@@ -194,6 +197,8 @@ export function openCaller({ block, cat, onSave }) {
     remember.set(`bpm:${fam}`, bpm);
     remember.set(`beats:${fam}`, n);
     const calls = block.calls.map((id) => ({ ...makeCall(cat.atoms.get(id), cat, Math.random), s: 1 }));
+    const runStart = Date.now();
+    let runEnd = null;
     let cur = -1;
     let phase = 'count';
 
@@ -237,6 +242,7 @@ export function openCaller({ block, cat, onSave }) {
         if (idx !== cur) {
           cur = idx;
           const c = calls[cur];
+          c.t = Date.now();
           phase = 'find';
           phaseEl.textContent = 'Find it';
           phaseEl.className = 'phase find';
@@ -267,6 +273,7 @@ export function openCaller({ block, cat, onSave }) {
     }
     function finish() {
       if (active?.stop === stopRun) active = null;
+      runEnd = Date.now();
       ov.body.classList.remove('running');
       stage.classList.remove('showing');
       const reached = calls.slice(0, Math.max(0, cur + 1));
@@ -277,7 +284,7 @@ export function openCaller({ block, cat, onSave }) {
         return;
       }
       stage.replaceChildren(resultsGrid(reached, (obs) => {
-        onSave(obs, { bpm, beats: n });
+        onSave(obs, { bpm, beats: n, start: runStart, end: runEnd });
         ov.close();
       }));
     }
@@ -319,7 +326,7 @@ export function openKeyCaller({ block, cat, onSave }) {
       const prog = cat.progressions.get(atom.prog);
       const long = prog.steps.length > 4; // a 12-bar is already bar by bar
       return {
-        a: id, s: 1, label: atom.label, per: long ? 1 : per, passes: long ? 1 : passes,
+        a: id, s: 1, t: null, label: atom.label, per: long ? 1 : per, passes: long ? 1 : passes,
         chords: prog.steps.map((st) => ({ r: st.r, name: T.stepChordName(atom.key, prog.mode, st, power.checked), hz: T.bassHz((atom.key + st.s) % 12) })),
       };
     });
@@ -341,6 +348,8 @@ export function openKeyCaller({ block, cat, onSave }) {
     stage.replaceChildren(callEl, chordsEl, dotsEl, metaEl, nextEl, missBtn, reveal);
     let shown = -1;
     let curRound = -1;
+    const runStart = Date.now();
+    let runEnd = null;
     missBtn.onclick = () => {
       if (curRound < 0) return;
       rounds[curRound].s = rounds[curRound].s ? 0 : 1;
@@ -365,6 +374,7 @@ export function openKeyCaller({ block, cat, onSave }) {
           shown = bar.round;
           curRound = bar.round;
           const r = rounds[shown];
+          r.t = Date.now();
           callEl.textContent = r.label;
           chordsEl.replaceChildren(...r.chords.map((c) => h('div', { class: 'chord' }, h('div', { class: 'num' }, c.r), h('div', { class: 'name' }, c.name))));
           missBtn.classList.toggle('pressed', !r.s);
@@ -387,6 +397,7 @@ export function openKeyCaller({ block, cat, onSave }) {
     }
     function finish() {
       if (active?.stop === stopRun) active = null;
+      runEnd = Date.now();
       ov.body.classList.remove('running');
       startBtn.textContent = 'Start again';
       startBtn.onclick = run;
@@ -397,7 +408,7 @@ export function openKeyCaller({ block, cat, onSave }) {
       }
       stage.classList.add('reveal');
       stage.replaceChildren(resultsGrid(reached, (obs) => {
-        onSave(obs, { bpm, barsPerChord: per });
+        onSave(obs, { bpm, bars: per, start: runStart, end: runEnd });
         ov.close();
       }));
     }
@@ -407,32 +418,37 @@ export function openKeyCaller({ block, cat, onSave }) {
 // ------------------------------------------------------- chord changes ---
 
 export function changesPanel({ block, cat, states, onSave }) {
+  let startedAt = null;
+  const begin = () => { if (startedAt == null) startedAt = Date.now(); };
   const rows = block.atoms.map((id) => {
     const atom = cat.atoms.get(id);
     const st = states.get(id);
     const input = h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 300, placeholder: 'count' });
+    const row = { id, input, t: null };
+    input.addEventListener('focus', begin);
+    input.addEventListener('change', () => { row.t = Date.now(); });
     const [va, vb] = atom.pair.map((v) => cat.voicings.get(v));
-    return {
-      id, input,
+    return Object.assign(row, {
       el: h('div', { class: 'pair' },
         h('div', { class: 'pair-boxes' }, chordBox(va, { size: 92 }), h('span', { class: 'arrow' }, '↔'), chordBox(vb, { size: 92 })),
         h('div', { class: 'pair-side' },
           h('strong', {}, atom.label),
           h('div', { class: 'muted small' }, st ? `last ${st.lastValue ?? '—'} · best ${st.best ?? '—'} · fluent ${atom.target}` : `new · fluent is ${atom.target}/min`),
-          countdown(60, () => input.focus()),
+          countdown(60, () => input.focus(), begin),
           h('label', { class: 'val' }, input, h('span', {}, 'clean changes')))),
-    };
+    });
   });
   const save = h('button', { type: 'button', class: 'btn primary' }, 'Save counts');
   const msg = h('span', { class: 'muted small' });
   save.onclick = () => {
-    const obs = rows.filter((r) => r.input.value !== '').map((r) => ({ a: r.id, v: Number(r.input.value) }));
+    const now = Date.now();
+    const obs = rows.filter((r) => r.input.value !== '').map((r) => ({ a: r.id, v: Number(r.input.value), t: r.t || now }));
     if (!obs.length) {
       msg.textContent = 'Enter at least one count.';
       return;
     }
     save.disabled = true;
-    onSave(obs);
+    onSave(obs, { start: startedAt, end: now });
   };
   return h('div', { class: 'changes' },
     h('p', { class: 'detail' }, rich('For each pair: start the timer, strum each chord once and switch, for a minute. Count only clean changes ([[term:one-minute-changes]]).', cat)),
@@ -452,6 +468,7 @@ export function suggest(atom, st) {
 
 export function drillPanel({ atom, cat, st, onSave }) {
   const d = atom.drill;
+  let startedAt = null;
   const parts = [];
   if (d.what) parts.push(h('p', { class: 'what' }, rich(d.what, cat)));
   if (d.shapes?.length) {
@@ -478,7 +495,13 @@ export function drillPanel({ atom, cat, st, onSave }) {
   const hasValue = atom.unit && atom.unit !== 'none';
   parts.push(h('div', { class: 'log' },
     hasValue ? h('label', { class: 'val' }, value, h('span', {}, atom.unit)) : null,
-    rateButtons((r) => onSave([{ a: atom.id, r, ...(hasValue && value.value !== '' ? { v: Number(value.value) } : {}) }]))));
+    rateButtons((r) => {
+      const now = Date.now();
+      onSave([{ a: atom.id, r, t: now, ...(hasValue && value.value !== '' ? { v: Number(value.value) } : {}) }], { start: startedAt, end: now, bpm: atom.unit === 'bpm' && value.value !== '' ? Number(value.value) : undefined });
+    })));
   if (st) parts.push(h('p', { class: 'muted small' }, `Last: ${st.lastValue ?? '—'}${atom.unit && atom.unit !== 'none' ? ' ' + atom.unit : ''} (${st.lastRate || '—'}) · best ${st.best ?? '—'} · goal ${atom.target ?? '—'}`));
-  return h('div', { class: 'drill' }, ...parts);
+  const panel = h('div', { class: 'drill' }, ...parts);
+  // the block starts at the first touch of anything in it
+  for (const ev of ['pointerdown', 'focusin']) panel.addEventListener(ev, () => { if (startedAt == null) startedAt = Date.now(); }, { capture: true });
+  return panel;
 }

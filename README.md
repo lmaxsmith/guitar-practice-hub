@@ -57,8 +57,9 @@ The repo holds nothing personal, so it can be public. `.gitignore` enforces the 
 
 ## Using it
 
-- **Today** is the session, about 20 minutes: note finder, chord changes, a technique drill, chord finder, a scale, then the key-caller game. Weekends run longer and add the bass-riff game and, once a month, a recording.
-- **★ marks a skill that's new today.** The rest are skills you've started, weighted toward the common ones you haven't settled.
+- **Today** is a list longer than your daily minutes, most urgent first: whatever has waited longest and needs the most work. The top is the **core** (about 20 minutes, sized from how long each block has actually taken you); below the divider is extra for days you have time. Stop wherever you stop: what you skipped comes up first next time. Weekends run longer and add the song of the week, the bass-riff game and, once a month, a recording.
+- **★ marks a skill that's new today; ↻ a settled skill that's due for review.** After your first 5 practice days, new material is at most 20% of the core; the rest is review. Mastered skills keep coming back, at intervals that widen to every 3 months.
+- **Every datapoint is logged with its time:** each note call, each chord pair's count, each tempo mark, and the start and end of each block. Progress over time can be charted from that (charts are next).
 - **Note and chord finder:** a count to find it with the string lit up, then a count showing the answer. Tap *Missed it* when you didn't get there; fix any call at the end before saving.
 - **Any underlined chord, scale or term** opens its diagram or definition. **Reference** has them all.
 - **Progress** shows every skill: a heatmap of the neck, chord shapes by root, your slowest chords, progressions by key, tempos.

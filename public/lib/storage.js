@@ -1,6 +1,7 @@
 // Where the practice log lives. Same interface everywhere:
-//   load() -> {events, settings};  append(event);  saveSettings(obj);
+//   load() -> {events, settings};  append(records[]);  saveSettings(obj);
 //   subscribe(cb(events)) for changes made on other devices.
+// `events` is the raw list as stored (records.js normalizes it).
 // 1. Inside a claude.ai artifact: the artifact's private database. One
 //    document per (day, page load) holds that load's events, so two devices
 //    never overwrite each other.
@@ -44,11 +45,13 @@ function dbStore(db) {
       const [days, set] = await withTimeout(Promise.all([db.collection('days').get(), db.doc('settings/main').get()]), 12000);
       return { events: flatten(days), settings: set.exists ? { ...set.data() } : {}, fromCache: days.metadata?.fromCache };
     },
-    append(ev) {
-      const id = `${ev.date}_${load}`;
-      const list = [...(mine.get(id) || []), ev];
+    append(recs) {
+      recs = Array.isArray(recs) ? recs : [recs];
+      const date = recs[0].date;
+      const id = `${date}_${load}`;
+      const list = [...(mine.get(id) || []), ...recs];
       mine.set(id, list);
-      const body = { date: ev.date, load, events: list };
+      const body = { date, load, format: 3, events: list };
       // one write at a time; a failed write doesn't block the next one
       const p = chain.catch(() => {}).then(() => db.doc(`days/${id}`).set(body));
       chain = p;
@@ -81,7 +84,7 @@ function apiStore() {
       const [ev, settings] = await Promise.all([fetch('api/events').then(j), fetch('api/settings').then(j)]);
       return { events: ev.events, settings };
     },
-    append: (ev) => post('api/events', ev),
+    append: (recs) => post('api/events', { records: Array.isArray(recs) ? recs : [recs] }),
     saveSettings: (s) => post('api/settings', s),
     subscribe: () => () => {},
   };
@@ -95,7 +98,7 @@ function localStore(warning) {
     label: warning,
     warning,
     async load() { return { events: get('gph:events', []), settings: get('gph:settings', {}) }; },
-    async append(ev) { set('gph:events', [...get('gph:events', []), ev]); },
+    async append(recs) { set('gph:events', [...get('gph:events', []), ...(Array.isArray(recs) ? recs : [recs])]); },
     async saveSettings(s) { set('gph:settings', s); },
     subscribe: () => () => {},
   };

@@ -94,6 +94,11 @@ input[type=text] { width: 100%; }
 .block-head .num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); font-weight: 800; font-size: 1.1rem; flex: none; }
 .block.done { border-color: var(--green); }
 .block.done .num { background: var(--green); color: #fff; }
+.block .since { margin: 2px 0 0 44px; }
+.block.extra:not(.done) { opacity: .92; }
+.core-cut { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; color: var(--muted); font-size: .9rem; }
+.core-cut::before, .core-cut::after { content: ''; flex: 1; border-top: 2px dashed var(--line); }
+.core-cut span { flex: none; max-width: 75%; text-align: center; }
 .badge { font-size: .8rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .badge.now { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .focus-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }

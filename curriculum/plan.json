@@ -325,5 +325,11 @@
   },
   "weekendMinutes": {
     "songs": 15
+  },
+  "rules": {
+    "_about": "After warmupDays practice days, new material is at most newShare of the core session; the rest is review. Mastered skills keep coming back at widening intervals (up to maxReviewDays).",
+    "newShare": 0.2,
+    "warmupDays": 5,
+    "maxReviewDays": 90
   }
 }

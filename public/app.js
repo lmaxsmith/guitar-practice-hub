@@ -3,6 +3,7 @@
 import { buildCatalog, familyAtoms } from './lib/skills.js';
 import { replay, status, chordRollup, dueDate } from './lib/mastery.js';
 import { buildSession, currentWeek, unlockedTags } from './lib/generator.js';
+import { normalize, blockRecords, sessionRecord, uid } from './lib/records.js';
 import { openStorage } from './lib/storage.js';
 import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor, rhythmGrid, linkList } from './lib/diagrams.js';
 import { h, openCaller, openKeyCaller, changesPanel, drillPanel } from './lib/exercises.js';
@@ -10,7 +11,7 @@ import { localToday, isDate, addDays, mondayOf } from './lib/dates.js';
 import * as T from './lib/theory.js';
 
 const $app = document.getElementById('app');
-const S = { events: [], settings: {}, again: new Set(), pending: false, refTab: 'chords', refRoot: 'G', scale: 'minpent-1', scaleRoot: 'A' };
+const S = { records: [], settings: {}, again: new Set(), pending: false, refTab: 'chords', refRoot: 'G', scale: 'minpent-1', scaleRoot: 'A' };
 
 const VIEWS = { today: viewToday, progress: viewProgress, reference: viewReference, plan: viewPlan, settings: viewSettings };
 const STATUS_LABEL = { new: 'new', learning: 'learning', solid: 'solid', mastered: 'mastered' };
@@ -27,8 +28,8 @@ async function boot() {
     $app.replaceChildren(h('p', { class: 'muted center' }, 'Opening your practice log…'));
     S.store = await openStorage();
     await loadData();
-    S.store.subscribe((events) => {
-      S.events = events;
+    S.store.subscribe((raw) => {
+      S.records = normalize(raw, S.cat);
       if (document.querySelector('.overlay') || document.activeElement?.matches('input, select')) S.pending = true;
       else render(true);
     });
@@ -42,7 +43,7 @@ async function boot() {
 async function loadData() {
   try {
     const d = await S.store.load();
-    S.events = d.events || [];
+    S.records = normalize(d.events || [], S.cat);
     S.settings = d.settings || {};
   } catch (err) {
     throw new Error(`Couldn't reach your saved practice data yet (${err.message}). Check the connection and reload.`);
@@ -78,13 +79,36 @@ function toast(msg, bad) {
   setTimeout(() => t.remove(), bad ? 6000 : 1800);
 }
 
-async function record(blockId, exercise, obs, meta = {}) {
-  const ev = { t: new Date().toISOString(), date: localToday(), block: blockId, ex: exercise, obs, ...meta };
-  S.events.push(ev);
-  S.again.delete(blockId);
+// A sitting: blocks on this device less than two hours apart share a session id.
+function sessionId(date) {
+  const key = 'gph:session';
+  let cur = S.session;
+  try { cur = JSON.parse(localStorage.getItem(key)) || cur; } catch { /* no storage here */ }
+  const now = Date.now();
+  if (!cur || cur.date !== date || now - cur.last > 2 * 3600 * 1000) cur = { id: `${date}-${uid().slice(0, 8)}`, date };
+  cur.last = now;
+  S.session = cur;
+  try { localStorage.setItem(key, JSON.stringify(cur)); } catch { /* fine */ }
+  return cur.id;
+}
+
+// Save one finished block: a block record plus one record per datapoint.
+async function record(b, obs, meta = {}) {
+  const end = meta.end || Date.now();
+  let start = meta.start;
+  const guessed = start == null;
+  if (guessed) start = end - (b.exercise === 'drill' || b.exercise === 'extra' ? 3 : b.est || 3) * 60000;
+  const date = localToday();
+  const recs = blockRecords({
+    cat: S.cat, session: sessionId(date), date, block: b.id, ex: b.exercise, fam: b.family,
+    start, end, obs: obs.map((o) => ({ ...o, t: o.t || end })),
+    meta: { ...meta, ...(guessed ? { startGuessed: true } : {}) },
+  });
+  S.records.push(...recs);
+  S.again.delete(b.id);
   render(true);
   try {
-    await S.store.append(ev);
+    await S.store.append(recs);
     toast('Saved');
   } catch (err) {
     toast(`Couldn't save to storage (${err?.message || err?.code || 'error'}). It's kept on this page until reload.`, true);
@@ -118,21 +142,31 @@ function viewSetup() {
 
 function viewToday() {
   const today = localToday();
-  const sess = buildSession({ cat: S.cat, plan: S.plan, settings: S.settings, events: S.events, today, kind: S.kindOverride?.[today] });
+  const sess = buildSession({ cat: S.cat, plan: S.plan, settings: S.settings, records: S.records, today, kind: S.kindOverride?.[today] });
   S.states = sess.states;
   const w = sess.weekPlan;
 
   const parts = [
     h('header', { class: 'page-head' },
       h('h1', {}, niceDate(today)),
-      h('div', { class: 'sub' }, `${sess.kind === 'weekend' ? 'Weekend session · about an hour' : `Daily session · about ${sess.minutesPlanned} min`}`),
+      h('div', { class: 'sub' }, `${sess.kind === 'weekend' ? 'Weekend session' : 'Daily session'} · core about ${sess.minutesPlanned} min, ${sess.minutesAll} min with extras`),
       h('div', { class: 'week' }, `Week ${sess.week}: ${w.title}`),
       h('p', { class: 'focus' }, w.focus)),
   ];
   if (S.store.warning) parts.push(h('div', { class: 'note warn' }, S.store.warning));
   parts.push(sessionTimer(today));
 
-  sess.blocks.forEach((b, i) => parts.push(blockCard(b, i + 1)));
+  parts.push(h('p', { class: 'muted small' }, sess.warm
+    ? `Most urgent first: whatever has waited longest and needs the most work. New material is at most ${Math.round(sess.rules.newShare * 100)}% of the core; the rest is review. Mastered skills still come back, just rarely.`
+    : `Most urgent first: whatever has waited longest and needs the most work. Your first ${sess.rules.warmupDays} practice days are mostly new material; after that, new material is capped at ${Math.round(sess.rules.newShare * 100)}%.`));
+  let shownCut = false;
+  sess.blocks.forEach((b, i) => {
+    if (!b.core && !shownCut) {
+      shownCut = true;
+      parts.push(h('div', { class: 'core-cut' }, h('span', {}, `That's the core ${sess.minutesPlanned} minutes. More if you have time, still most urgent first:`)));
+    }
+    parts.push(blockCard(b, i + 1));
+  });
 
   const song = (S.cat.raw.songs || []).find((s) => s.week === sess.week);
   if (w.listening?.length || song) {
@@ -149,26 +183,35 @@ function viewToday() {
 function focusRow(b) {
   if (!b.focus.length) return null;
   return h('div', { class: 'focus-row' }, ...b.focus.slice(0, 8).map((f) =>
-    h('span', { class: `sk ${f.fresh ? 'fresh' : f.status}`, title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.m != null ? ' · ' + pct(f.m) : ''}` },
-      f.fresh ? '★ ' : '', T.pretty(f.short))));
+    h('span', { class: `sk ${f.fresh ? 'fresh' : f.status}`, title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.due ? ', due for review' : ''}${f.m != null ? ' · ' + pct(f.m) : ''}` },
+      f.fresh ? '★ ' : f.due && (f.status === 'solid' || f.status === 'mastered') ? '↻ ' : '', T.pretty(f.short))));
+}
+
+function since(b) {
+  if (b.daysSince == null) return b.family === 'apply' ? null : 'not done yet';
+  if (b.daysSince <= 1) return null;
+  return `last done ${b.daysSince} days ago`;
 }
 
 function blockCard(b, n) {
   const st = (id) => S.states.get(id);
   const again = S.again.has(b.id);
-  const card = h('article', { class: `card block${b.done ? ' done' : ''}`, id: `b-${b.id.replace(/[^a-z0-9]/gi, '-')}` });
+  const card = h('article', { class: `card block${b.done ? ' done' : ''}${b.core ? '' : ' extra'}`, id: `b-${b.id.replace(/[^a-z0-9]/gi, '-')}` });
+  const note = since(b);
   card.append(h('div', { class: 'block-head' },
     h('span', { class: 'num' }, b.done ? '✓' : n),
     h('h2', {}, b.title),
-    h('span', { class: 'badge' }, `${b.minutes} min`)));
+    h('span', { class: 'badge', title: b.estFrom === 'history' ? 'how long this has actually taken you lately' : 'estimate' }, `~${b.est} min`)),
+    ...(note && !b.done ? [h('div', { class: 'muted small since' }, note)] : []));
 
   if (b.done && !again) {
     card.append(resultSummary(b), h('button', { class: 'link', type: 'button', onclick: () => { S.again.add(b.id); render(true); } }, 'Do it again'));
     return card;
   }
 
-  card.append(focusRow(b));
-  const save = (obs, meta) => record(b.id, b.exercise, obs, meta);
+  const fr = focusRow(b);
+  if (fr) card.append(fr);
+  const save = (obs, meta) => record(b, obs, meta);
 
   if (b.exercise === 'note-finder' || b.exercise === 'chord-finder') {
     const fresh = b.focus.filter((f) => f.fresh).map((f) => T.pretty(f.label));
@@ -196,21 +239,21 @@ function resultSummary(b) {
   const obs = b.results;
   const lab = (a) => T.pretty(S.cat.atoms.get(a)?.short || a);
   if (b.exercise === 'note-finder' || b.exercise === 'chord-finder' || b.exercise === 'key-caller') {
-    const got = obs.filter((o) => o.s === 1).length;
-    const missed = [...new Set(obs.filter((o) => o.s === 0).map((o) => lab(o.a)))];
+    const got = obs.filter((o) => o.hit === 1).length;
+    const missed = [...new Set(obs.filter((o) => o.hit === 0).map((o) => lab(o.a)))];
     return h('p', { class: 'summary' }, `Got ${got} of ${obs.length}.`, missed.length ? ` Missed: ${missed.join(', ')}.` : ' Clean sweep.');
   }
-  if (b.exercise === 'changes') return h('p', { class: 'summary' }, obs.map((o) => `${lab(o.a)}: ${o.v}`).join(' · '));
-  return h('p', { class: 'summary' }, obs.map((o) => `${o.r || ''}${o.v != null ? ` at ${o.v}` : ''}`).join(' · '));
+  if (b.exercise === 'changes') return h('p', { class: 'summary' }, obs.map((o) => `${lab(o.a)}: ${o.value}`).join(' · '));
+  return h('p', { class: 'summary' }, obs.map((o) => `${o.rate || ''}${o.value != null ? ` at ${o.value}` : ''}`).join(' · '));
 }
 
 function sessionTimer(today) {
   const key = `gph:timer:${today}`;
-  const load = () => { try { return JSON.parse(localStorage.getItem(key)) || { acc: 0, since: null }; } catch { return { acc: 0, since: null }; } };
+  const load = () => { try { return JSON.parse(localStorage.getItem(key)) || { acc: 0, since: null, first: null }; } catch { return { acc: 0, since: null, first: null }; } };
   const st = load();
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(st)); } catch { /* fine */ } };
   const now = () => st.acc + (st.since ? Date.now() - st.since : 0);
-  const logged = S.events.filter((e) => e.date === today && e.type === 'session').map((e) => e.minutes).pop();
+  const logged = S.records.filter((r) => r.k === 'session' && r.date === today).map((r) => r.minutes).pop();
   const clock = h('span', { class: 'clock' }, '0:00');
   const toggle = h('button', { class: 'btn', type: 'button' }, st.since ? 'Pause' : 'Start timer');
   const manual = h('input', { type: 'number', min: 0, max: 600, inputmode: 'numeric', placeholder: 'min', 'aria-label': 'Minutes' });
@@ -222,17 +265,19 @@ function sessionTimer(today) {
   const iv = setInterval(tick, 1000);
   tick();
   toggle.onclick = () => {
-    if (st.since) { st.acc = now(); st.since = null; toggle.textContent = 'Resume'; } else { st.since = Date.now(); toggle.textContent = 'Pause'; }
+    if (st.since) { st.acc = now(); st.since = null; toggle.textContent = 'Resume'; } else { st.since = Date.now(); st.first ??= st.since; toggle.textContent = 'Pause'; }
     persist();
   };
   const finish = h('button', { class: 'btn ghost', type: 'button' }, 'Log time');
   finish.onclick = async () => {
-    const minutes = manual.value !== '' ? Number(manual.value) : Math.max(1, Math.round(now() / 60000));
+    const typed = manual.value !== '';
+    const minutes = typed ? Number(manual.value) : Math.max(1, Math.round(now() / 60000));
     st.acc = now(); st.since = null; persist();
-    const ev = { t: new Date().toISOString(), date: today, type: 'session', minutes };
-    S.events.push(ev);
+    const end = Date.now();
+    const rec = sessionRecord({ session: sessionId(today), date: today, start: !typed && st.first ? st.first : end - minutes * 60000, end, minutes, src: typed ? 'manual' : 'timer' });
+    S.records.push(rec);
     render(true);
-    try { await S.store.append(ev); toast(`Logged ${minutes} min`); } catch { toast('Couldn’t save the time.', true); }
+    try { await S.store.append([rec]); toast(`Logged ${minutes} min`); } catch { toast('Couldn’t save the time.', true); }
   };
   return h('div', { class: 'card timer-card' },
     h('div', { class: 'row wrap' }, clock, toggle, h('label', { class: 'val' }, manual, h('span', {}, 'or type minutes')), finish,
@@ -243,8 +288,8 @@ function sessionTimer(today) {
 
 function viewProgress() {
   const today = localToday();
-  const states = replay(S.cat, S.events, addDays(today, 1));
-  const week = currentWeek(S.plan, S.settings, S.events, today);
+  const states = replay(S.cat, S.records, addDays(today, 1));
+  const week = currentWeek(S.plan, S.settings, S.records, today);
   const tags = unlockedTags(S.plan, week);
   const stOf = (id) => states.get(id);
   const famStats = (fam) => {
@@ -307,13 +352,16 @@ function viewProgress() {
 
   // time per week
   const weeks = new Map();
-  for (const e of S.events) {
-    const wk = mondayOf(e.date);
-    const w = weeks.get(wk) || { days: new Set(), minutes: 0 };
-    if (e.obs?.length) w.days.add(e.date);
-    if (e.type === 'session') w.minutes += e.minutes || 0;
+  const loggedByDate = new Map(); // the timer is cumulative per day: the last log of a day counts
+  for (const r of S.records) {
+    const wk = mondayOf(r.date);
+    const w = weeks.get(wk) || { days: new Set(), onTask: 0, points: 0 };
+    if (r.k === 'obs') { w.days.add(r.date); w.points++; }
+    if (r.k === 'block') w.onTask += r.sec || 0;
+    if (r.k === 'session') loggedByDate.set(r.date, r.minutes || 0);
     weeks.set(wk, w);
   }
+  const loggedIn = (wk) => [...loggedByDate].filter(([d]) => mondayOf(d) === wk).reduce((s, [, m]) => s + m, 0);
 
   const table = (heads, rows, cls = '') => rows.length
     ? h('div', { class: 'scroll' }, h('table', { class: cls }, h('thead', {}, h('tr', {}, ...heads.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
@@ -331,8 +379,9 @@ function viewProgress() {
       table(['Pair', 'Last', 'Best', 'Fluent', 'Status'], changeRows)),
     h('section', { class: 'card' }, h('h2', {}, 'Key caller: progressions × keys'), keyGrid, legend('the key caller')),
     h('section', { class: 'card' }, h('h2', {}, 'Technique, grips, scales and songs'), table(['Drill', 'Last', 'Best', 'Goal', 'Last mark', 'Next due'], drillRows)),
-    h('section', { class: 'card' }, h('h2', {}, 'Time'), table(['Week of', 'Days practised', 'Minutes logged'],
-      [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, w.minutes))))),
+    h('section', { class: 'card' }, h('h2', {}, 'Time'), h('p', { class: 'muted small' }, 'On task adds up the time inside exercise blocks; logged is what the session timer recorded.'),
+      table(['Week of', 'Days practised', 'Minutes on task', 'Minutes logged', 'Datapoints'],
+        [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, Math.round(w.onTask / 60)), h('td', {}, loggedIn(wk)), h('td', {}, w.points))))),
   );
 }
 
@@ -399,7 +448,7 @@ function tagLabel(tag) {
 }
 
 function viewPlan() {
-  const week = currentWeek(S.plan, S.settings, S.events, localToday());
+  const week = currentWeek(S.plan, S.settings, S.records, localToday());
   $app.replaceChildren(
     h('header', { class: 'page-head' }, h('h1', {}, S.plan.title),
       h('p', {}, h('strong', {}, '3 months: '), S.plan.goal3),
@@ -452,7 +501,7 @@ function viewSettings() {
   const copy = h('button', { class: 'btn ghost', type: 'button' }, 'Copy my data as JSON');
   copy.onclick = async () => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify({ settings: S.settings, events: S.events }, null, 1));
+      await navigator.clipboard.writeText(JSON.stringify({ settings: S.settings, records: S.records }, null, 1));
       toast('Copied');
     } catch { toast('The browser refused the copy.', true); }
   };
@@ -467,5 +516,5 @@ function viewSettings() {
       h('div', { class: 'row wrap' }, ...Object.entries(caps).map(([f, i]) => h('label', { class: 'field' }, h('span', {}, S.plan.families[f]?.title || f), i)))),
     h('section', { class: 'card' }, h('h2', {}, 'Monthly recording'), h('label', { class: 'field' }, h('span', {}, 'Backing track (reuse it every month)'), track)),
     h('div', { class: 'row wrap' }, save, msg),
-    h('section', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small' }, `${S.events.length} log entries.`), copy));
+    h('section', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small' }, `${S.records.length} records: ${S.records.filter((r) => r.k === 'obs').length} datapoints in ${S.records.filter((r) => r.k === 'block').length} blocks. Every datapoint has its own time, so progress can be charted over time.`), copy));
 }
