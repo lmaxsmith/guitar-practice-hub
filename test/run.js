@@ -269,6 +269,20 @@ test('next month: weeks 2-5 unlock their skills, and nothing early', () => {
   assert.ok(!plan.weeks.slice(0, 4).some((w) => w.unlock.includes('changes:F')), 'small-F changes wait for week 5');
 });
 
+{
+  const { keyChords, MAJOR, BLUES } = await import('../public/lib/charts.js');
+  test('chord-change charts: a key holds its open chords, relative minor included; the 12-bar gets I7 IV7 V7', () => {
+    assert.deepEqual(keyChords(cat, 'G', MAJOR).map((c) => c.name), ['G', 'Am', 'C', 'D', 'Em']);
+    assert.deepEqual(keyChords(cat, 'C', MAJOR).map((c) => c.name), ['C', 'Dm', 'Em', 'F', 'G', 'Am']);
+    assert.deepEqual(keyChords(cat, 'A', BLUES).map((c) => c.name), ['A7', 'D7', 'E7']);
+    // every drilled pair fits in at least one key chart
+    const keys = cat.raw.pairKeys.major;
+    for (const a of familyAtoms(cat, 'changes')) {
+      const home = keys.some((k) => [MAJOR, BLUES].some((deg) => { const ids = keyChords(cat, k, deg).map((c) => c.id); return a.pair.every((p) => ids.includes(p)); }));
+      assert.ok(home, `${a.id} has no key chart`);
+    }
+  });
+}
 console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a player who learns each skill over ~4 sessions');
 {
   const recs = [];

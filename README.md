@@ -62,7 +62,7 @@ The repo holds nothing personal, so it can be public. `.gitignore` enforces the 
 - **Every datapoint is logged with its time:** each note call, each chord pair's count, each tempo mark, and the start and end of each block. Progress over time can be charted from that (charts are next).
 - **Note and chord finder:** a count to find it with the string lit up, then a count showing the answer. Tap *Missed it* when you didn't get there; fix any call at the end before saving.
 - **Any underlined chord, scale or term** opens its diagram or definition. **Reference** has them all.
-- **Progress** opens with a practice calendar (a square per day, greener for more practice time), then every skill: a heatmap of the neck, chord shapes by root, your slowest chords, progressions by key, tempos.
+- **Progress** opens with a practice calendar from the day you started (a square per day, greener for more practice time, with averages per day and per practice day), then every skill: a heatmap of the neck, chord shapes by root, a triangle of chord changes per key that grows as pairs come in, progressions by key, and a tile per drill with its shapes or pattern, tempo against the goal and your marks over time.
 - **Plan** shows what each week unlocks. A week only counts once it has 3 practice days, so missed weeks pause the plan instead of breaking it.
 
 ## The curriculum is data

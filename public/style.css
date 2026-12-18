@@ -270,6 +270,45 @@ table.heat td.cell.none { color: var(--muted); }
 .cal-legend { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: .8rem; color: var(--muted); }
 .cal-legend .sq { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
 .cal-detail { margin: 8px 0 0; min-height: 1.4em; }
-.cal-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; margin: 0 0 12px; }
+.cal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0 0 12px; }
 .cal-stats b { font-size: 1.05rem; display: block; line-height: 1.2; }
 .cal-stats span { font-size: .75rem; color: var(--muted); line-height: 1.2; display: block; }
+
+/* chord changes: one triangle per key */
+.tri-charts { display: flex; flex-wrap: wrap; gap: 18px 22px; margin: 10px 0 4px; }
+.tri-chart { margin: 0; }
+.tri-chart figcaption { margin-bottom: 6px; }
+.tri { --tri-cell: 46px; display: grid; grid-auto-rows: var(--tri-cell); gap: 3px; }
+.tri-label { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; border-radius: 6px; background: var(--panel2); }
+.tri-label b { font-size: .95rem; }
+.tri-label span { font-size: .72rem; color: var(--muted); font-family: Georgia, 'Times New Roman', serif; }
+.tri-cell { border: 0; border-radius: 6px; font: inherit; font-size: .85rem; font-weight: 600; color: #fff; padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.tri-cell.next, .tri-cell.later { color: var(--muted); font-weight: 500; font-size: .72rem; }
+.tri-cell.later { opacity: .5; }
+.tri-cell.nodrill { background: transparent; border: 1px dashed var(--line); cursor: default; }
+.tri-cell.picked { outline: 2.5px solid var(--ink); outline-offset: 1px; }
+.tri-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* drills: a tile each */
+.dgroup h3 { margin: 16px 0 8px; font-size: 1rem; }
+.dtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.dtile { border: 1px solid var(--line); border-left: 6px solid var(--heat); border-radius: var(--radius); padding: 10px 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.dtile.unstarted { opacity: .72; }
+.dtile header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.dtile header b { flex: 1; min-width: 8em; }
+.dtile-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--heat); flex: none; align-self: center; }
+.dtile-status { color: var(--muted); }
+.dtile .shapes.mini { margin: 0; gap: 4px; }
+.dtile .scalefig svg.fretboard { width: min(100%, 280px); max-width: 280px; height: auto; display: block; }
+.dtile .rhythm { max-width: 100%; }
+.tempo-track { position: relative; height: 10px; border-radius: 5px; background: var(--heat-none); overflow: visible; }
+.tempo-fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+.tempo-tick { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--ink); border-radius: 1px; transform: translateX(-1px); }
+.tempo-labels { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.hist { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.marks { display: flex; gap: 3px; flex-wrap: wrap; }
+.mark { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.spark { display: block; }
+.spark-line { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.spark-dot { fill: var(--ink); }
+.spark-goal { stroke: var(--green); stroke-width: 1; stroke-dasharray: 3 3; }

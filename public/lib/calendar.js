@@ -44,12 +44,19 @@ export function streaks(days, today) {
   return { current, longest };
 }
 
-export function practiceCalendar({ records, today, goal = 20, weeks = 26, onPick }) {
+// The calendar starts on the day you started (or your first practice, if that
+// was earlier) and grows a column a week.
+export function firstDay(records, startDate, today) {
+  const dates = records.map((r) => r.date).filter(Boolean).sort();
+  return [startDate || today, dates[0] || today, today].sort()[0];
+}
+
+export function practiceCalendar({ records, today, goal = 20, startDate, onPick }) {
   const days = practiceByDay(records);
-  const firstDate = [...days.keys()].sort()[0] || today;
-  const start = mondayOf([addDays(today, -7 * (weeks - 1)), firstDate].sort()[0]);
+  const first = firstDay(records, startDate, today);
+  const start = mondayOf(first);
   const cols = diffDays(start, mondayOf(today)) / 7 + 1;
-  const width = LEFT + cols * STEP;
+  const width = Math.max(LEFT + cols * STEP, 30);
   const height = TOP + 7 * STEP;
   const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, width, height, class: 'cal', role: 'img', 'aria-label': 'Practice days, greener for more practice time' });
 
@@ -65,12 +72,13 @@ export function practiceCalendar({ records, today, goal = 20, weeks = 26, onPick
       }
     }
     if (c === 0 && lastLabel < 0) {
-      root.append(svg('text', { x: LEFT, y: 12, class: 'cal-label' }, MONTHS[Number(monday.slice(5, 7)) - 1]));
+      root.append(svg('text', { x: LEFT, y: 12, class: 'cal-label' }, MONTHS[Number(first.slice(5, 7)) - 1]));
       lastLabel = 0;
     }
     for (let row = 0; row < 7; row++) {
       const d = addDays(monday, row);
       if (d > today) break;
+      if (d < first) continue;
       const x = days.get(d);
       const level = levelOf(x?.minutes || (x?.points ? 1 : 0), goal);
       const rect = svg('rect', {
@@ -89,7 +97,7 @@ export function practiceCalendar({ records, today, goal = 20, weeks = 26, onPick
   for (const [row, name] of [[0, 'Mon'], [2, 'Wed'], [4, 'Fri']]) {
     labels.append(svg('text', { x: 0, y: TOP + row * STEP + CELL - 2, class: 'cal-label' }, name));
   }
-  return { el: root, labels, days };
+  return { el: root, labels, days, first };
 }
 
 export function describe(d, x) {

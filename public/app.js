@@ -1,14 +1,15 @@
 // Practice hub v2. Views: #today, #progress, #reference, #plan, #settings.
 
 import { buildCatalog, familyAtoms } from './lib/skills.js';
-import { replay, status, chordRollup, dueDate } from './lib/mastery.js';
+import { replay, status, chordRollup } from './lib/mastery.js';
 import { buildSession, currentWeek, unlockedTags } from './lib/generator.js';
 import { normalize, blockRecords, sessionRecord, uid } from './lib/records.js';
 import { practiceCalendar, streaks } from './lib/calendar.js';
+import { changeCharts, drillTiles } from './lib/charts.js';
 import { openStorage } from './lib/storage.js';
 import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor, rhythmGrid, linkList } from './lib/diagrams.js';
 import { h, openCaller, openKeyCaller, changesPanel, drillPanel } from './lib/exercises.js';
-import { localToday, isDate, addDays, mondayOf } from './lib/dates.js';
+import { localToday, isDate, addDays, diffDays } from './lib/dates.js';
 import * as T from './lib/theory.js';
 
 const $app = document.getElementById('app');
@@ -329,12 +330,17 @@ function viewProgress() {
       return h('td', { class: st ? 'cell' : 'cell none', style: `background:${heatColor(st ? st.m : null)}`, title: v ? `${v.name} ${v.label}: ${st ? pct(st.m) : 'not started'}` : '' }, st ? pct(st.m) : v ? v.name : '');
     }))))));
 
-  // changes
-  const changeRows = familyAtoms(S.cat, 'changes').filter((a) => stOf(a.id)).map((a) => {
-    const st = stOf(a.id);
-    return h('tr', {}, h('td', {}, a.label), h('td', {}, st.lastValue ?? '—'), h('td', {}, st.best ?? '—'), h('td', {}, a.target), h('td', {}, STATUS_LABEL[status(st, a)]));
-  });
+  // changes: a triangle per key; tap a cell for its numbers
   const roll = chordRollup(S.cat, states);
+  const pairDetail = h('p', { class: 'small cal-detail' }, 'Changes per minute. Tap a cell for details.');
+  const triCharts = changeCharts({
+    cat: S.cat, plan: S.plan, states, tags,
+    onPick: (text, cell) => {
+      $app.querySelectorAll('.tri-cell.picked').forEach((c) => c.classList.remove('picked'));
+      cell.classList.add('picked');
+      pairDetail.textContent = text;
+    },
+  });
 
   // key caller grid
   const progIds = [...S.cat.progressions.keys()];
@@ -349,23 +355,7 @@ function viewProgress() {
       }));
     }))));
 
-  const drillRows = ['tech', 'grips', 'scales', 'songs', 'apply'].flatMap((f) => familyAtoms(S.cat, f)).filter((a) => stOf(a.id)).map((a) => {
-    const st = stOf(a.id);
-    return h('tr', {}, h('td', {}, a.label), h('td', {}, st.lastValue ?? '—'), h('td', {}, st.best ?? '—'), h('td', {}, a.target ?? '—'), h('td', {}, st.lastRate || '—'), h('td', {}, dueDate(st)));
-  });
-
-  // time per week
-  const weeks = new Map();
-  const loggedByDate = new Map(); // the timer is cumulative per day: the last log of a day counts
-  for (const r of S.records) {
-    const wk = mondayOf(r.date);
-    const w = weeks.get(wk) || { days: new Set(), onTask: 0, points: 0 };
-    if (r.k === 'obs') { w.days.add(r.date); w.points++; }
-    if (r.k === 'block') w.onTask += r.sec || 0;
-    if (r.k === 'session') loggedByDate.set(r.date, r.minutes || 0);
-    weeks.set(wk, w);
-  }
-  const loggedIn = (wk) => [...loggedByDate].filter(([d]) => mondayOf(d) === wk).reduce((s, [, m]) => s + m, 0);
+  const tiles = drillTiles({ cat: S.cat, states, tags, today });
 
   const table = (heads, rows, cls = '') => rows.length
     ? h('div', { class: 'scroll' }, h('table', { class: cls }, h('thead', {}, h('tr', {}, ...heads.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
@@ -380,13 +370,15 @@ function viewProgress() {
     h('section', { class: 'card' }, h('h2', {}, 'Notes on the neck'), h('div', { class: 'neck' }, fretboard({ from: 0, to: 12, heat: noteHeat })), legend('the note finder')),
     h('section', { class: 'card' }, h('h2', {}, 'Chord shapes by root'), chordGrid, legend('the chord finder')),
     h('section', { class: 'card' }, h('h2', {}, 'Chord changes'),
+      h('p', { class: 'muted small' }, 'One triangle per key; its relative minor shares it. Chords run down the diagonal, and each cell is the pair where its row and column meet, in clean changes per minute. Keys appear and grow as pairs come into your lessons. Neighbouring keys share chords, so a pair can show in two keys with the same number.'),
+      triCharts.length ? h('div', { class: 'tri-charts' }, ...triCharts) : h('p', { class: 'muted' }, 'Nothing yet: your first pairs show up here after the first chord changes block.'),
+      pairDetail,
       roll.length ? h('p', {}, h('strong', {}, 'Slowest chords: '), roll.slice(0, 3).map((r) => `${S.cat.voicings.get(r.voicing).name} (avg ${Math.round(r.avg)}/min over ${r.values.length} pair${r.values.length > 1 ? 's' : ''})`).join(' · ')) : null,
-      table(['Pair', 'Last', 'Best', 'Fluent', 'Status'], changeRows)),
+      legend('the chord changes'), h('p', { class: 'muted small' }, '“next” is in line to start; an empty cell is a pair the plan doesn’t drill.')),
     h('section', { class: 'card' }, h('h2', {}, 'Key caller: progressions × keys'), keyGrid, legend('the key caller')),
-    h('section', { class: 'card' }, h('h2', {}, 'Technique, grips, scales and songs'), table(['Drill', 'Last', 'Best', 'Goal', 'Last mark', 'Next due'], drillRows)),
-    h('section', { class: 'card' }, h('h2', {}, 'Time'), h('p', { class: 'muted small' }, 'On task adds up the time inside exercise blocks; logged is what the session timer recorded.'),
-      table(['Week of', 'Days practised', 'Minutes on task', 'Minutes logged', 'Datapoints'],
-        [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([wk, w]) => h('tr', {}, h('td', {}, niceDate(wk, { month: 'short', day: 'numeric' })), h('td', {}, w.days.size), h('td', {}, Math.round(w.onTask / 60)), h('td', {}, loggedIn(wk)), h('td', {}, w.points))))),
+    h('section', { class: 'card' }, h('h2', {}, 'Technique, grips, scales and songs'),
+      h('p', { class: 'muted small' }, 'This week’s drills and everything you’ve started. The bar runs from the starting tempo to the goal, filled to your best; the dots are your marks, oldest first; the line is your tempo by day.'),
+      ...tiles, legend('these drills')),
   );
 }
 
@@ -394,8 +386,8 @@ function viewProgress() {
 function calendarCard(today) {
   const goal = S.settings.dailyMinutes ?? 20;
   const detail = h('p', { class: 'small cal-detail' }, 'Tap a day for details.');
-  const { el, labels, days } = practiceCalendar({
-    records: S.records, today, goal,
+  const { el, labels, days, first } = practiceCalendar({
+    records: S.records, today, goal, startDate: S.settings.startDate,
     onPick: (d, x, text) => {
       el.querySelectorAll('.picked').forEach((r) => r.classList.remove('picked'));
       el.querySelector(`[data-date="${d}"]`)?.classList.add('picked');
@@ -405,15 +397,21 @@ function calendarCard(today) {
   });
   const active = [...days.values()].filter((x) => x.minutes || x.points);
   const total = active.reduce((s, x) => s + x.minutes, 0);
+  // per day counts every calendar day since you started; today only once you've practised
+  const practisedToday = !!(days.get(today)?.minutes || days.get(today)?.points);
+  const calendarDays = Math.max(1, diffDays(first, today) + (practisedToday ? 1 : 0));
   const st = streaks(days, today);
+  const mins = (m) => (m >= 120 ? `${(m / 60).toFixed(1)} h` : `${Math.round(m)} min`);
   const stat = (value, label) => h('div', {}, h('b', {}, value), h('span', {}, label));
   const scroller = h('div', { class: 'scroll cal-scroll' }, el);
   requestAnimationFrame(() => { scroller.scrollLeft = scroller.scrollWidth; });
   const sq = (lvl) => h('span', { class: 'sq', style: `background:${lvl ? `var(--cal${lvl})` : 'var(--heat-none)'}` });
   return h('section', { class: 'card' }, h('h2', {}, 'Practice days'),
     h('div', { class: 'cal-stats' },
+      stat(mins(total), 'in total'),
+      stat(mins(total / calendarDays), 'average a day'),
+      stat(active.length ? mins(total / active.length) : '—', 'average a practice day'),
       stat(active.length, active.length === 1 ? 'day practised' : 'days practised'),
-      stat(total >= 120 ? `${(total / 60).toFixed(1)} h` : `${total} min`, 'in total'),
       stat(`${st.current} day${st.current === 1 ? '' : 's'}`, 'current streak'),
       stat(`${st.longest} day${st.longest === 1 ? '' : 's'}`, 'longest streak')),
     h('div', { class: 'cal-row' }, labels, scroller),
