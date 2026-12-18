@@ -185,11 +185,26 @@ function viewToday() {
   $app.replaceChildren(...parts);
 }
 
+// The reference card a skill chip opens: the chord shape, the note on the
+// neck, the two chords of a pair, the progression in its key, the pattern.
+function refFor(a) {
+  if (!a) return null;
+  if (a.family === 'chords') return `chord:${a.voicing}`;
+  if (a.family === 'notes') return `note:${a.pc}@${a.string}`;
+  if (a.family === 'changes') return `pair:${a.pair.join('~')}`;
+  if (a.family === 'progs') return `prog:${a.prog}@${a.key}`;
+  return a.drill ? `drill:${a.id}` : null;
+}
+
 function focusRow(b) {
   if (!b.focus.length) return null;
-  return h('div', { class: 'focus-row' }, ...b.focus.slice(0, 8).map((f) =>
-    h('span', { class: `sk ${f.fresh ? 'fresh' : f.status}`, title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.due ? ', due for review' : ''}${f.m != null ? ' · ' + pct(f.m) : ''}` },
-      f.fresh ? '★ ' : f.due && (f.status === 'solid' || f.status === 'mastered') ? '↻ ' : '', T.pretty(f.short))));
+  return h('div', { class: 'focus-row' }, ...b.focus.slice(0, 8).map((f) => {
+    const ref = refFor(S.cat.atoms.get(f.id));
+    return h(ref ? 'button' : 'span', {
+      type: ref ? 'button' : null, class: `sk ${f.fresh ? 'fresh' : f.status}${ref ? ' sk-ref' : ''}`, 'data-ref': ref,
+      title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.due ? ', due for review' : ''}${f.m != null ? ' · ' + pct(f.m) : ''}${ref ? '. Tap for the reference.' : ''}`,
+    }, f.fresh ? '★ ' : f.due && (f.status === 'solid' || f.status === 'mastered') ? '↻ ' : '', T.pretty(f.short));
+  }));
 }
 
 function since(b) {

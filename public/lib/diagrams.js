@@ -199,9 +199,64 @@ export function refContent(ref, cat) {
     if (!v) return box.append(h('p', '', `Unknown chord ${id}`)), box;
     box.append(h('h3', '', v.name), chordBox(v, { size: 150, title: false }),
       h('p', 'tab', `Tab (low E → high e): ${T.tabString(v.frets)}`),
-      h('p', 'muted', v.label));
+      h('p', 'muted', v.label),
+      h('p', '', readName(v.name)));
     if (v.note) box.append(h('p', '', v.note));
     if (v.term) box.append(rich(`See [[term:${v.term}]].`, cat));
+  } else if (type === 'note') {
+    // note:<pitch class>@<string>
+    const [pc, s] = id.split('@').map(Number);
+    const f = T.fretOf(pc, s);
+    const frets = f === 0 ? [0, 12] : [f];
+    box.append(h('h3', '', `${T.bothNames(pc)} on the ${T.STRING_NAME[s]} string`),
+      fretboard({ from: 0, to: 12, highlight: s, dots: frets.map((fret) => ({ string: s, fret, label: T.callName(pc, () => 0), cls: 'root' })) }),
+      h('p', '', f === 0 ? `It's the open ${T.STRING_NAME[s]} string, and again at the 12th fret.` : `Fret ${f}${f + 12 <= 15 ? `, and again 12 frets up at ${f + 12}` : ''}.`),
+      h('p', 'muted', s >= 5 ? `The ${T.STRING_NAME[s]} string is where barre and power chords keep their root, so this note is the key to a chord shape.` : `A note on the ${T.STRING_NAME[s]} string.`));
+  } else if (type === 'pair') {
+    // pair:<voicing>~<voicing>
+    const vs = id.split('~').map((v) => cat.voicings.get(v)).filter(Boolean);
+    box.append(h('h3', '', vs.map((v) => v.name).join(' ↔ ')));
+    const row = h('div', 'shapes');
+    for (const v of vs) row.append(chordBox(v, { size: 110 }));
+    box.append(row, h('p', '', 'One-minute changes: switch between these two for a minute and count the clean changes. Fluent is about 100 a minute.'));
+    box.append(rich('See [[term:one-minute-changes]].', cat));
+  } else if (type === 'prog') {
+    // prog:<progression id>@<key pitch class>
+    const [pid, k] = id.split('@');
+    const p = cat.progressions.get(pid);
+    if (p) {
+      const kp = Number(k);
+      const names = p.steps.map((st) => T.stepChordAscii(kp, p.mode, st));
+      box.append(h('h3', '', `${p.name} in ${T.keyLabel(kp, p.mode)}`));
+      const seq = h('p', 'progline');
+      p.steps.forEach((st, i) => {
+        if (i) seq.append(document.createTextNode(' → '));
+        const vid = cat.voicings.has(`${names[i]}/open`) ? `${names[i]}/open` : cat.voicings.has(`${names[i]}/small`) ? `${names[i]}/small` : null;
+        const label = `${T.pretty(names[i])} (${st.r})`;
+        if (vid) seq.append(rich(`[[chord:${vid}|${label}]]`, cat));
+        else seq.append(document.createTextNode(label));
+      });
+      box.append(seq, h('p', 'muted', 'Roman numerals count up the key: I is the key chord, IV and V the chords on its 4th and 5th notes. Upper case is major, lower case minor, 7 adds the bluesy seventh. Tap a chord for its shape.'));
+    }
+  } else if (type === 'drill') {
+    // drill:<skill id>: what the drill is, its shapes or pattern, and links
+    const a = cat.atoms.get(id);
+    const d = a?.drill;
+    if (d) {
+      box.append(h('h3', '', a.label));
+      const what = d.what || d.teaches;
+      if (what) { const p = h('p', ''); p.append(rich(what, cat)); box.append(p); }
+      if (d.scale && cat.scales.get(d.scale)) box.append(scaleDiagram(cat.scales.get(d.scale), d.scaleRoot || 'A'));
+      else if (d.rhythm && cat.rhythms.get(d.rhythm)) box.append(rhythmGrid(cat.rhythms.get(d.rhythm)));
+      const shapes = d.shapeRows?.[0]?.shapes || d.shapes || [];
+      if (shapes.length) {
+        if (d.shapeRows?.[0]?.label) box.append(h('p', 'muted', d.shapeRows[0].label));
+        const row = h('div', 'shapes');
+        for (const v of shapes.slice(0, 6).map((x) => cat.voicings.get(x)).filter(Boolean)) row.append(chordBox(v, { size: 90 }));
+        box.append(row);
+      }
+      if (d.links?.length) box.append(linkList(d.links));
+    }
   } else if (type === 'term') {
     const t = cat.terms.get(id);
     box.append(h('h3', '', t?.title || id), h('p', '', t?.text || ''));
@@ -222,6 +277,20 @@ export function refContent(ref, cat) {
     }
   }
   return box;
+}
+
+// What a chord symbol says, in plain words.
+export function readName(name) {
+  const root = name.match(/^[A-G][#b♯♭]?/)?.[0] || '';
+  const rest = name.slice(root.length).replace(/\s*\(.*\)$/, '');
+  const say = {
+    '': 'a plain letter means a major chord',
+    m: 'the m means minor',
+    5: 'the 5 means a power chord: just the root and its fifth, no third, so it is neither major nor minor',
+    7: 'the 7 means a dominant seventh: a major chord plus the flat seventh, the bluesy sound of the 12-bar',
+    m7: 'the m7 means a minor seventh: a minor chord plus the flat seventh',
+  }[rest];
+  return say ? `Reading the name: ${T.pretty(root)} is the root; ${say}.` : `Reading the name: ${T.pretty(root)} is the root.`;
 }
 
 // A strum or pick pattern: counts on top, strokes below, accents marked.
@@ -298,7 +367,7 @@ export function installPopover(getCat) {
   };
 
   document.addEventListener('click', (e) => {
-    const chip = e.target.closest?.('.chip[data-ref]');
+    const chip = e.target.closest?.('.chip[data-ref], .sk[data-ref]');
     if (chip) {
       e.preventDefault();
       if (anchor === chip && !pop.hidden) close();
@@ -310,7 +379,7 @@ export function installPopover(getCat) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   if (window.matchMedia?.('(hover: hover)').matches) {
     document.addEventListener('mouseover', (e) => {
-      const chip = e.target.closest?.('.chip[data-ref]');
+      const chip = e.target.closest?.('.chip[data-ref], .sk[data-ref]');
       clearTimeout(hoverTimer);
       if (chip && chip !== anchor) hoverTimer = setTimeout(() => open(chip), 250);
     });

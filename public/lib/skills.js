@@ -43,7 +43,7 @@ export function buildCatalog(catalog) {
       id: `chord:${v.id}`, family: 'chords', kind: 'hit',
       priority: keyW * shapeW * octaveUp - v.rootFret * 0.001,
       tags: [v.shapeTag], voicing: v.id,
-      label: `${v.name} (${v.label})`, short: `${v.name} ${v.kind === '6' || v.kind === '5' ? '·' + v.kind : v.kind}`,
+      label: `${v.name} (${v.label})`, short: v.kind === '6' || v.kind === '5' ? `${v.name} on ${T.STRING_NAME[v.kind]}` : `${v.name} ${v.kind}-shape`,
     });
   }
 

@@ -111,6 +111,10 @@ input[type=text] { width: 100%; }
 .sk.learning { border-color: var(--amber); }
 .sk.solid { border-color: var(--green); }
 .sk.mastered { background: var(--green); color: #fff; border-color: var(--green); }
+button.sk { font: inherit; font-size: .82rem; color: inherit; cursor: pointer; }
+.sk-ref { text-decoration: underline dotted; text-underline-offset: 3px; }
+.sk.fresh.sk-ref { color: var(--accent); }
+.progline { line-height: 2; }
 
 /* chips and popover */
 .chip { display: inline; font: inherit; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-bottom: 1.5px dotted var(--accent); border-radius: 4px; padding: 0 4px; cursor: pointer; }

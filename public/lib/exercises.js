@@ -171,7 +171,7 @@ function makeCall(atom, cat, rnd) {
   return {
     a: atom.id, big: v.name, sub: v.label.replace(/, \d+\w+ fret$/, ''), string: v.rootString,
     dots: v.frets.map((f, i) => (f == null ? null : { string: 6 - i, fret: f, cls: (T.OPEN_PC[6 - i] + f) % 12 === v.root ? 'answer' : 'answer2' })).filter(Boolean),
-    box: v, answer: `root at fret ${v.rootFret}`, label: `${v.name} (${v.kind === '6' || v.kind === '5' ? 'root ' + (v.kind === '6' ? 'E' : 'A') : v.kind + '-shape'})`,
+    box: v, answer: `root at fret ${v.rootFret}`, label: v.kind === '6' || v.kind === '5' ? `${v.name} on ${T.STRING_NAME[v.kind]}` : `${v.name} ${v.kind}-shape`,
   };
 }
 
