@@ -30,7 +30,8 @@ export function buildCatalog(catalog) {
     }
   }
 
-  // Movable chord voicings.
+  // Movable chord voicings. Barre shapes wait for their barre drill.
+  const shapeReq = new Map((catalog.shapes || []).filter((s) => s.requires).map((s) => [s.tag, s.requires]));
   for (const v of voicings.values()) {
     if (v.open) continue;
     const keyW = v.chord.includes('m') && !v.chord.endsWith('5')
@@ -42,8 +43,8 @@ export function buildCatalog(catalog) {
     add({
       id: `chord:${v.id}`, family: 'chords', kind: 'hit',
       priority: keyW * shapeW * octaveUp - v.rootFret * 0.001,
-      tags: [v.shapeTag], voicing: v.id,
-      label: `${v.name} (${v.label})`, short: v.kind === '6' || v.kind === '5' ? `${v.name} on ${T.STRING_NAME[v.kind]}` : `${v.name} ${v.kind}-shape`,
+      tags: [v.shapeTag], voicing: v.id, requires: shapeReq.get(v.shapeTag),
+      label: `${v.name} (${v.label})`, short: v.name,
     });
   }
 

@@ -248,7 +248,8 @@
       ],
       "fingers": "134211",
       "label": "E-shape barre",
-      "term": "e-shape"
+      "term": "e-shape",
+      "requires": "tech:barre-E"
     },
     {
       "key": "E",
@@ -265,7 +266,8 @@
       ],
       "fingers": "134111",
       "label": "E-shape barre, minor",
-      "term": "e-shape"
+      "term": "e-shape",
+      "requires": "tech:barre-E"
     },
     {
       "key": "A",
@@ -282,7 +284,8 @@
       ],
       "fingers": "x12341",
       "label": "A-shape barre",
-      "term": "a-shape"
+      "term": "a-shape",
+      "requires": "tech:barre-A"
     },
     {
       "key": "A",
@@ -299,7 +302,8 @@
       ],
       "fingers": "x13421",
       "label": "A-shape barre, minor",
-      "term": "a-shape"
+      "term": "a-shape",
+      "requires": "tech:barre-A"
     },
     {
       "key": "6",
@@ -350,7 +354,8 @@
       ],
       "fingers": "131211",
       "label": "E-shape barre, dominant 7",
-      "term": "dominant-7th"
+      "term": "dominant-7th",
+      "requires": "tech:barre-E"
     },
     {
       "key": "A",
@@ -367,7 +372,8 @@
       ],
       "fingers": "x13141",
       "label": "A-shape barre, dominant 7",
-      "term": "dominant-7th"
+      "term": "dominant-7th",
+      "requires": "tech:barre-A"
     }
   ],
   "progressions": [
@@ -820,6 +826,34 @@
       ]
     },
     {
+      "id": "tech:barre-E",
+      "family": "tech",
+      "priority": 0.95,
+      "title": "Barre chords: the E shape",
+      "unit": "none",
+      "what": "The hand strength and technique for full [[term:e-shape]] barre chords. This is the hard part of barre chords, so it is a drill of its own: the grips and the chord finder use [[term:power-chord|power chords]] until this one is OK. Start on the electric: lighter strings and lower action make it much easier than the acoustic.",
+      "shapes": [
+        "A/E",
+        "G/E",
+        "F/E"
+      ],
+      "steps": [
+        "Start at the 5th fret ([[chord:A/E]]), where the strings are easiest to press. The 1st-fret [[chord:F/E]] is the hardest barre on the guitar: leave it for last.",
+        "Index finger flat across all six strings, rolled slightly onto its bony edge, just behind the fret. Pull back with the weight of your arm rather than squeezing with your thumb.",
+        "Pick one string at a time, low to high. Fix any that buzz or are muted before you strum: usually the G or B string, under the crease of the index finger.",
+        "Hold it for 10 seconds, let go, shake out your hand, and repeat 5 times. Stop if anything hurts beyond tired muscles; the strength comes over weeks, not in one session.",
+        "Once all six ring at the 5th fret, move down: [[chord:G/E]] at the 3rd, then [[chord:F/E]] at the 1st.",
+        "Then on and off: a power chord, then the full barre at the same fret, four beats each, without lifting the index finger."
+      ],
+      "success": "Nailed: all six strings ring at the 3rd fret ([[chord:G/E]]), formed in under two seconds and held for a bar. OK: all six ring at the 5th fret, or most of them lower down. Struggled: strings still buzz or die at the 5th fret.",
+      "links": [
+        {
+          "label": "JustinGuitar: E Shape Barre Chord Grips",
+          "url": "https://justinguitar.com/guitar-lessons/IM-111"
+        }
+      ]
+    },
+    {
       "id": "tech:boogie-shuffle",
       "family": "tech",
       "priority": 0.9,
@@ -1010,7 +1044,7 @@
       "id": "grip:I-IV-V",
       "family": "grips",
       "priority": 1,
-      "title": "The I–IV–V grip",
+      "title": "The I–IV–V box",
       "unit": "bpm",
       "start": 60,
       "target": 110,
@@ -1021,32 +1055,41 @@
         ],
         "sub": "off"
       },
-      "what": "With barre or power chords, I, IV and V sit in one small box. Find the [[term:root]] and you have the progression in any key ([[term:roman-numerals]], [[term:grip]]).",
+      "what": "Where I, IV and V sit on the neck in any key. The goal is finding the progression fast wherever the root is, not chord strength, so play it with [[term:power-chord|power chords]] and let your head do the work. Find the [[term:root]] on the low E or A string and the other two are in one small box ([[term:roman-numerals]], [[term:grip]]). Barre chords have their own drill.",
       "shapeRows": [
         {
           "label": "Root on the low E string (here in G)",
           "shapes": [
-            "G/E",
-            "C/A",
-            "D/A"
+            "G5/6",
+            "C5/5",
+            "D5/5"
           ]
         },
         {
           "label": "Root on the A string (here in C)",
           "shapes": [
+            "C5/5",
+            "F5/6",
+            "G5/6"
+          ]
+        },
+        {
+          "label": "The same box with barre chords, once they ring clean",
+          "shapes": [
+            "G/E",
             "C/A",
-            "F/E",
-            "G/E"
+            "D/A"
           ]
         }
       ],
       "steps": [
-        "Root on the low E string: IV is the same fret on the A string; V is two frets higher on the A string.",
-        "Root on the A string: IV is two frets lower on the low E string; V is the same fret on the low E string.",
-        "I–IV–V–I, one chord per bar, in G, A, C, D, E, then F, B♭, E♭. Say the numbers out loud, not the names.",
-        "Every key twice, once from each root string. Barre chords or [[term:power-chord|power chords]] both count."
+        "Root on the low E string: IV is the same fret on the A string, V is two frets higher on the A string.",
+        "Root on the A string: IV is two frets lower on the low E string, V is the same fret on the low E string.",
+        "I–IV–V–I, one chord per bar, in G, A, C, D, E, then F, B♭, E♭. Find each root with the note-finder landmarks, and say the numbers out loud, not the names.",
+        "Every key twice, once from each root string.",
+        "When the barre drill is OK, play the box with full barre chords too: same places, more fingers."
       ],
-      "success": "Nailed: both positions in all eight keys at the logged tempo, no pause at the changes.",
+      "success": "Nailed: all eight keys from both root strings at the logged tempo, no pause at the changes. Struggled: stopping to work out where IV or V is.",
       "links": [
         {
           "label": "JustinGuitar: E Shape Barre Chord Grips",
@@ -1073,10 +1116,19 @@
         ],
         "sub": "off"
       },
-      "what": "The most-used pop and rock progression, as one hand position. The vi chord is the key's [[term:relative-minor]].",
+      "what": "The most-used pop and rock progression, as one hand position. The vi chord is the key's [[term:relative-minor]]. The goal is the location, so power chords are fine until the barre drill is OK; then play it with barre chords for the major and minor sound.",
       "shapeRows": [
         {
-          "label": "Root on the low E string (here in G)",
+          "label": "Root on the low E string (here in G), with power chords",
+          "shapes": [
+            "G5/6",
+            "D5/5",
+            "E5/5",
+            "C5/5"
+          ]
+        },
+        {
+          "label": "Root on the low E string (here in G), with barre chords",
           "shapes": [
             "G/E",
             "D/A",
@@ -1085,7 +1137,7 @@
           ]
         },
         {
-          "label": "Root on the A string (here in C)",
+          "label": "Root on the A string (here in C), with barre chords",
           "shapes": [
             "C/A",
             "G/E",
@@ -1123,10 +1175,18 @@
         ],
         "sub": "off"
       },
-      "what": "The same geometry with minor shapes, plus the most common rock moves in a minor key.",
+      "what": "The same geometry with minor shapes, plus the most common rock moves in a minor key. The goal is the location, so power chords are fine until the barre drill is OK; then play it with barre chords for the major and minor sound.",
       "shapeRows": [
         {
-          "label": "i–iv–v in A minor",
+          "label": "i–iv–v in A minor, with power chords",
+          "shapes": [
+            "A5/6",
+            "D5/5",
+            "E5/5"
+          ]
+        },
+        {
+          "label": "i–iv–v in A minor, with barre chords",
           "shapes": [
             "Am/E",
             "Dm/A",
@@ -1165,10 +1225,19 @@
         ],
         "sub": "off"
       },
-      "what": "The same four chords as I–V–vi–IV in the 50s doo-wop order.",
+      "what": "The same four chords as I–V–vi–IV in the 50s doo-wop order. The goal is the location, so power chords are fine until the barre drill is OK; then play it with barre chords for the major and minor sound.",
       "shapeRows": [
         {
-          "label": "Root on the low E string (here in G)",
+          "label": "Root on the low E string (here in G), with power chords",
+          "shapes": [
+            "G5/6",
+            "E5/5",
+            "C5/5",
+            "D5/5"
+          ]
+        },
+        {
+          "label": "Root on the low E string (here in G), with barre chords",
           "shapes": [
             "G/E",
             "Em/A",
@@ -1177,7 +1246,7 @@
           ]
         },
         {
-          "label": "Root on the A string (here in C)",
+          "label": "Root on the A string (here in C), with barre chords",
           "shapes": [
             "C/A",
             "Am/E",
@@ -1208,10 +1277,18 @@
         ],
         "sub": "off"
       },
-      "what": "The [[term:twelve-bar]] in any key: the I–IV–V box with [[term:dominant-7th]] shapes.",
+      "what": "The [[term:twelve-bar]] in any key: the I–IV–V box with [[term:dominant-7th]] shapes. The goal is the location, so power chords are fine until the barre drill is OK; then play it with barre chords for the major and minor sound.",
       "shapeRows": [
         {
-          "label": "In A, root on the low E string",
+          "label": "In A, root on the low E string, with power chords",
+          "shapes": [
+            "A5/6",
+            "D5/5",
+            "E5/5"
+          ]
+        },
+        {
+          "label": "In A, root on the low E string, with barre chords",
           "shapes": [
             "A7/E",
             "D7/A",
@@ -1219,7 +1296,7 @@
           ]
         },
         {
-          "label": "In D, root on the A string",
+          "label": "In D, root on the A string, with barre chords",
           "shapes": [
             "D7/A",
             "G7/E",
@@ -1423,6 +1500,33 @@
         {
           "label": "JustinGuitar: 12 Bar Blues Variations",
           "url": "https://justinguitar.com/guitar-lessons/12-bar-blues-variations-bc-194"
+        }
+      ]
+    },
+    {
+      "id": "tech:barre-A",
+      "family": "tech",
+      "priority": 0.9,
+      "title": "Barre chords: the A shape",
+      "unit": "none",
+      "what": "The [[term:a-shape]] barre: the index finger across the top five strings, the other three fingers two frets up. Same idea as the E shape, a different squeeze. Start on the electric.",
+      "shapes": [
+        "D/A",
+        "C/A",
+        "B/A"
+      ],
+      "steps": [
+        "Start at the 5th fret ([[chord:D/A]]). Index barres strings 1 to 5; the low E string is not played (let the tip of the index touch it to mute it).",
+        "Ring, middle and pinky on the D, G and B strings two frets up. Or one ring-finger barre across all three, which many players use: then the high e is often muted, and that is fine.",
+        "Pick one string at a time, A to high e. Fix what buzzes before you strum.",
+        "Hold 10 seconds, release, repeat 5 times. Then move down: [[chord:C/A]] at the 3rd, [[chord:B/A]] at the 2nd.",
+        "On and off with the power chord at the same fret, four beats each."
+      ],
+      "success": "Nailed: [[chord:C/A]] at the 3rd fret rings on strings 5 to 2, formed in under two seconds. OK: rings at the 5th fret. Struggled: still buzzing at the 5th fret.",
+      "links": [
+        {
+          "label": "JustinGuitar: A Shape Major Barre Chord",
+          "url": "https://justinguitar.com/guitar-lessons/a-shape-major-barre-chord-grip-im-131"
         }
       ]
     }

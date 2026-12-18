@@ -86,12 +86,19 @@ export function guessSeconds(ev) {
   return 240;
 }
 
+// A correction is a copy of a record with the same id and a higher `rev`
+// (kept in a doc of its own), so it wins however the docs are read back.
 export function normalize(raw, cat) {
   const out = [];
-  const seen = new Set();
+  const seen = new Map(); // id -> index in out
   const push = (r) => {
-    if (!r?.id || seen.has(r.id)) return;
-    seen.add(r.id);
+    if (!r?.id) return;
+    if (seen.has(r.id)) {
+      const i = seen.get(r.id);
+      if ((r.rev || 0) > (out[i].rev || 0)) out[i] = r;
+      return;
+    }
+    seen.set(r.id, out.length);
     out.push(r);
   };
   const old = [];

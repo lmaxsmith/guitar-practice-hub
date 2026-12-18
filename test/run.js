@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCatalog, familyAtoms } from '../public/lib/skills.js';
 import { replay, status, chordRollup, intervalDays, isDue } from '../public/lib/mastery.js';
-import { buildSession, currentWeek } from '../public/lib/generator.js';
+import { buildSession, currentWeek, ready } from '../public/lib/generator.js';
 import { blockRecords, normalize } from '../public/lib/records.js';
 import { addDays, diffDays } from '../public/lib/dates.js';
 import * as T from '../public/lib/theory.js';
@@ -117,6 +117,16 @@ test('old entries convert with inferred times, and converting twice never double
   assert.equal(a.filter((r) => r.k === 'obs').length, 3);
   assert.equal(a.find((r) => r.k === 'session').minutes, 26);
   assert.ok(a.every((r) => r.src === 'migrated'));
+});
+
+test('a correction (same id, higher rev) wins over the original, in any order', () => {
+  const [, o] = blk(START, 'grip:I-IV-V', [{ a: 'grip:I-IV-V', r: 'struggled' }], { ex: 'drill' });
+  const fix = { ...o, a: 'tech:barre-E', fam: 'tech', rev: 1 };
+  for (const list of [[o, fix], [fix, o]]) {
+    const out = normalize(list, cat);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].a, 'tech:barre-E');
+  }
 });
 
 console.log('mastery and generator');
@@ -283,6 +293,43 @@ test('next month: weeks 2-5 unlock their skills, and nothing early', () => {
     }
   });
 }
+test('every chord, term and shape a drill refers to exists', () => {
+  const missing = [];
+  for (const a of cat.atoms.values()) {
+    const d = a.drill;
+    if (!d) continue;
+    const text = JSON.stringify([d.what, d.teaches, d.steps, d.success]);
+    for (const [, type, id] of text.matchAll(/\[\[(chord|term|scale|rhythm):([^\]|]+)/g)) {
+      const ok = type === 'chord' ? cat.voicings.has(id) : type === 'term' ? cat.terms.has(id) : type === 'scale' ? cat.scales.has(id.split('@')[0]) : cat.rhythms.has(id);
+      if (!ok) missing.push(`${a.id}: ${type}:${id}`);
+    }
+    for (const id of [...(d.shapes || []), ...(d.shapeRows || []).flatMap((r) => r.shapes)]) if (!cat.voicings.has(id)) missing.push(`${a.id}: shape ${id}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('the I–IV–V box is power chords; barre chords are their own drills', () => {
+  const grip = cat.atoms.get('grip:I-IV-V').drill;
+  assert.ok(grip.shapeRows[0].shapes.every((id) => /5\/[56]$/.test(id)), 'first row is power chords');
+  assert.ok(cat.atoms.has('tech:barre-E') && cat.atoms.has('tech:barre-A'));
+  assert.ok(plan.weeks[0].unlock.includes('tech:barre-E'));
+});
+
+test('barre shapes wait for their barre drill; an OK mark opens them', () => {
+  const gE = cat.atoms.get('chord:G/E');
+  const cA = cat.atoms.get('chord:C/A');
+  const g5 = cat.atoms.get('chord:G5/6');
+  const st = (recs) => replay(cat, recs);
+  assert.ok(ready(g5, st([])), 'power chords need nothing');
+  assert.ok(!ready(gE, st([])), 'no E-shape barre before the barre drill');
+  assert.ok(!ready(gE, st(blk(START, 'tech:barre-E', [{ a: 'tech:barre-E', r: 'struggled' }], { ex: 'drill' }))), 'still waiting after a struggle');
+  const ok = st(blk(START, 'tech:barre-E', [{ a: 'tech:barre-E', r: 'ok' }], { ex: 'drill' }));
+  assert.ok(ready(gE, ok), 'an OK opens the E shape');
+  assert.ok(!ready(cA, ok), 'the A shape waits for its own drill');
+  const calls = buildSession({ cat, plan, settings, records: [], today: START }).blocks.find((b) => b.family === 'chords').calls;
+  assert.ok(calls.every((id) => /5\/[56]$/.test(cat.atoms.get(id).voicing)), 'day one: power chords only');
+});
+
 console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a player who learns each skill over ~4 sessions');
 {
   const recs = [];

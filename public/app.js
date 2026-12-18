@@ -98,8 +98,10 @@ function sessionId(date) {
 async function record(b, obs, meta = {}) {
   const end = meta.end || Date.now();
   let start = meta.start;
-  const guessed = start == null;
-  if (guessed) start = end - (b.exercise === 'drill' || b.exercise === 'extra' ? 3 : b.est || 3) * 60000;
+  // a drill marked straight away (the first touch was the mark itself) has no real start: guess it
+  const tooShort = start != null && (b.exercise === 'drill' || b.exercise === 'extra') && end - start < 20000;
+  const guessed = start == null || tooShort;
+  if (guessed) start = end - (b.est || 3) * 60000;
   const date = localToday();
   const recs = blockRecords({
     cat: S.cat, session: sessionId(date), date, block: b.id, ex: b.exercise, fam: b.family,
@@ -196,15 +198,49 @@ function refFor(a) {
   return a.drill ? `drill:${a.id}` : null;
 }
 
+// Chord shapes, as a group label for the chips and as a phrase for the text.
+const SHAPE_GROUP = {
+  'chords:power6': ['Power chords, root on low E', '[[term:power-chord|power chords]] with the root on the low E string'],
+  'chords:power5': ['Power chords, root on A', '[[term:power-chord|power chords]] with the root on the A string'],
+  'chords:E-major': ['E-shape barre chords, root on low E', '[[term:e-shape|E-shape]] barre chords, root on the low E string'],
+  'chords:E-minor': ['Minor E-shape barre chords, root on low E', 'minor [[term:e-shape|E-shape]] barre chords, root on the low E string'],
+  'chords:A-major': ['A-shape barre chords, root on A', '[[term:a-shape|A-shape]] barre chords, root on the A string'],
+  'chords:A-minor': ['Minor A-shape barre chords, root on A', 'minor [[term:a-shape|A-shape]] barre chords, root on the A string'],
+  'chords:E-dom7': ['7th chords, E shape, root on low E', '[[term:dominant-7th|7th]] chords in the E shape, root on the low E string'],
+  'chords:A-dom7': ['7th chords, A shape, root on A', '[[term:dominant-7th|7th]] chords in the A shape, root on the A string'],
+};
+const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+function skillChip(f) {
+  const ref = refFor(S.cat.atoms.get(f.id));
+  return h(ref ? 'button' : 'span', {
+    type: ref ? 'button' : null, class: `sk ${f.fresh ? 'fresh' : f.status}${ref ? ' sk-ref' : ''}`, 'data-ref': ref,
+    title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.due ? ', due for review' : ''}${f.m != null ? ' · ' + pct(f.m) : ''}${ref ? '. Tap for the reference.' : ''}`,
+  }, f.fresh ? '★ ' : f.due && (f.status === 'solid' || f.status === 'mastered') ? '↻ ' : '', T.pretty(f.short));
+}
+
 function focusRow(b) {
   if (!b.focus.length) return null;
-  return h('div', { class: 'focus-row' }, ...b.focus.slice(0, 8).map((f) => {
-    const ref = refFor(S.cat.atoms.get(f.id));
-    return h(ref ? 'button' : 'span', {
-      type: ref ? 'button' : null, class: `sk ${f.fresh ? 'fresh' : f.status}${ref ? ' sk-ref' : ''}`, 'data-ref': ref,
-      title: `${f.label}: ${f.fresh ? 'new today' : STATUS_LABEL[f.status]}${f.due ? ', due for review' : ''}${f.m != null ? ' · ' + pct(f.m) : ''}${ref ? '. Tap for the reference.' : ''}`,
-    }, f.fresh ? '★ ' : f.due && (f.status === 'solid' || f.status === 'mastered') ? '↻ ' : '', T.pretty(f.short));
-  }));
+  const shown = b.focus.slice(0, b.family === 'chords' ? 12 : 8);
+  if (b.family !== 'chords') return h('div', { class: 'focus-row' }, ...shown.map(skillChip));
+  // chord shapes: one labelled group per shape, so the chips can be just the chord names
+  const groups = new Map();
+  for (const f of shown) {
+    const tag = S.cat.atoms.get(f.id)?.tags[0];
+    if (!groups.has(tag)) groups.set(tag, []);
+    groups.get(tag).push(f);
+  }
+  return h('div', { class: 'focus-groups' }, ...[...groups].map(([tag, fs]) =>
+    h('div', { class: 'focus-row' }, h('span', { class: 'focus-label' }, `${SHAPE_GROUP[tag]?.[0] || tag}:`), ...fs.map(skillChip))));
+}
+
+// What today's chord finder calls, in words: only the shapes it will actually call.
+function chordFinderText(b) {
+  const atoms = b.calls.map((id) => S.cat.atoms.get(id));
+  const tags = [...new Set(atoms.map((a) => a.tags[0]))];
+  const strings = [...new Set(atoms.map((a) => S.cat.voicings.get(a.voicing).rootString))];
+  const where = strings.length === 1 ? `the ${T.STRING_NAME[strings[0]]} string` : 'the string the call names';
+  return `Today: ${andList(tags.map((t) => SHAPE_GROUP[t]?.[1] || t))}. The hub calls a chord; find its root on ${where} and make the shape there before the count runs out. Then it shows you where it was. Tap a chord above for its shape.`;
 }
 
 function since(b) {
@@ -234,12 +270,10 @@ function blockCard(b, n) {
   const save = (obs, meta) => record(b, obs, meta);
 
   if (b.exercise === 'note-finder' || b.exercise === 'chord-finder') {
-    const fresh = b.focus.filter((f) => f.fresh).map((f) => T.pretty(f.label));
     card.append(
       h('p', { class: 'detail' }, b.family === 'notes'
         ? 'The hub calls a note and lights up its string. Find it within the count, then it shows you where it is. ★ marks notes that are new today; the rest come back until they stick.'
-        : rich('The hub calls a chord and a shape ([[term:power-chord]], [[term:e-shape]] or [[term:a-shape]]). Play it within the count, then see the diagram.', S.cat)),
-      fresh.length ? h('p', { class: 'small' }, h('strong', {}, 'New today: '), fresh.join(' · ')) : null,
+        : rich(chordFinderText(b), S.cat)),
       h('button', { class: 'btn primary', type: 'button', onclick: () => openCaller({ block: b, cat: S.cat, onSave: save }) }, `Start: ${b.calls.length} calls`));
   } else if (b.exercise === 'key-caller') {
     card.append(

@@ -115,6 +115,9 @@ button.sk { font: inherit; font-size: .82rem; color: inherit; cursor: pointer; }
 .sk-ref { text-decoration: underline dotted; text-underline-offset: 3px; }
 .sk.fresh.sk-ref { color: var(--accent); }
 .progline { line-height: 2; }
+.focus-groups { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.focus-groups .focus-row { margin: 0; }
+.focus-label { font-size: .82rem; color: var(--muted); align-self: center; margin-right: 2px; }
 
 /* chips and popover */
 .chip { display: inline; font: inherit; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-bottom: 1.5px dotted var(--accent); border-radius: 4px; padding: 0 4px; cursor: pointer; }

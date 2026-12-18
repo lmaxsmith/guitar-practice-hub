@@ -31,7 +31,12 @@ import { familyAtoms } from './skills.js';
 import { addDays, diffDays, dow, mondayOf } from './dates.js';
 
 export const FAMILIES = ['notes', 'changes', 'tech', 'chords', 'grips', 'scales', 'progs', 'songs'];
-export const DEFAULT_RULES = { newShare: 0.2, knownAt: KNOWN, placementWindow: 6, minHardness: 0.15 };
+export const DEFAULT_RULES = { newShare: 0.2, knownAt: KNOWN, placementWindow: 6, minHardness: 0.15, prereqAt: 0.6 };
+
+// A skill that needs another (a barre-chord shape needs its barre drill)
+// waits until that one scores prereqAt; once started it stays.
+export const ready = (a, states, rules = DEFAULT_RULES) =>
+  !a.requires || states.get(a.id)?.n > 0 || (states.get(a.requires)?.m ?? 0) >= rules.prereqAt;
 
 export function practiceDates(records) {
   return new Set(records.filter((r) => r.k === 'obs').map((r) => r.date));
@@ -185,7 +190,7 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
   // 1. what each family would practise, and how urgent it is
   const fams = [];
   for (const family of FAMILIES) {
-    const pool = familyAtoms(cat, family).filter((a) => a.tags.some((t) => tags.has(t)));
+    const pool = familyAtoms(cat, family).filter((a) => a.tags.some((t) => tags.has(t)) && ready(a, states, rules));
     const target = fixed[family] ?? Math.round((mins[family] || 0) * scale * 10) / 10;
     if (!pool.length || !target) continue;
     // a family where most new skills turn out easy gets more room at once:

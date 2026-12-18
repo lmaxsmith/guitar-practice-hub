@@ -66,6 +66,7 @@ Assume the player won't finish. The list is longer than the daily minutes on pur
 - **The share follows the known material.** Challenge share = `max(newShare, 1 − knownFill)`, where `knownFill` is how much of the core the player's known material could fill. Day one is 100% new; the share tightens toward 20% as material gets under the fingers. A week that unlocks new families loosens it again for a few days.
 - **Acing a new skill places it.** A new skill that scores ≥ 0.85 on its first day is known at once: it doesn't use a capacity slot and it barely counts against the share. It still comes back within 2 days to confirm (then within 7, then the normal intervals).
 - **Hardness per family.** Each family tracks how many of its last 6 new skills were below 0.85 on their first day (starting from one imagined hard skill, so a single easy one doesn't open the gates). A new skill costs its time × that hardness (at least 0.15). When fewer than half turn out hard, capacity grows by `0.5 / hardness` (up to 3.3×). So a player who already knows the basics moves through them as fast as they can show it, and a struggling player gets a few new skills at a time.
+- **Prerequisites.** A skill can need another: every barre-chord shape needs its barre drill (`tech:barre-E` for E shapes, `tech:barre-A` for A shapes). It stays out of the pool until that drill scores `rules.prereqAt` (0.6, an OK mark). So the chord finder calls power chords until the barre chords ring, and the grips are played with power chords: their goal is the location, not chord strength.
 - **Nothing starves.** Each day, the family that has gone longest without practice (skipped on at least the last 2 practice days, or never started) gets its first item regardless of the budget, and keeps its place in the core.
 
 ```
@@ -146,6 +147,8 @@ session  time logged with the timer or typed in
 - `session` groups a sitting: blocks on one device less than two hours apart share an id.
 - Timing comes from the exercises: the caller and key caller stamp each call as it's made; the changes panel starts at the first input and stamps each count; a drill starts at the first touch of anything in it (if you only tapped a mark, the start is guessed at 3 minutes earlier and flagged `startGuessed`).
 - `src` is `live`, `migrated` (converted from the v2 format, timings inferred) or `import-v1` (the first evening, rebuilt from the chat).
+
+**Corrections** are copies of records with the same id and a higher `rev`, kept in a doc of their own (for example `days/2026-12-17_fix-barre`, which moved a mark Logan gave the I–IV–V grip to the barre drill, because the barre chords were what they struggled with). The highest `rev` wins however the docs are read back, so a page still open with the old copy can't undo a correction.
 
 Older entries (`{t, date, block, ex, obs[]}` and `{type:'session', minutes}`) are converted on load with deterministic ids (`m:<t>:<block>[:<i>]`), so an old copy and its converted copy never count twice. A converted block starts where the previous one ended that day (within 45 minutes), otherwise its guessed length before it ended, and its datapoints are spread evenly through it.
 
