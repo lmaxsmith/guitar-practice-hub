@@ -20,9 +20,14 @@ export const h = (tag, attrs = {}, ...kids) => {
 };
 
 let active = null; // one sound source at a time
-function stopActive() {
+export function stopActive() {
   if (active) active.stop();
   active = null;
+}
+export const isPlaying = () => !!active;
+// stop a click whose controls are no longer on the page (its block was saved or closed)
+export function stopOrphans() {
+  if (active?.el && !document.body.contains(active.el)) stopActive();
 }
 
 const remember = {
@@ -52,7 +57,7 @@ export function metronome(cfg, getBpm) {
       if (sub.value === 'swing') click(t + (spb * 2) / 3, 0.4);
       at(t, () => [...dots.children].forEach((d, j) => d.classList.toggle('on', j === i)));
     });
-    active = { stop };
+    active = { stop, el: btn };
     btn.textContent = `Stop (${bpm} bpm, ${bpb}/4)`;
   }
   function stop() {
@@ -85,7 +90,7 @@ export function countdown(seconds, onEnd, onStart) {
         onEnd?.();
       }
     }, 200);
-    active = { stop };
+    active = { stop, el: btn };
     btn.textContent = 'Stop';
   }
   function stop() {

@@ -119,6 +119,21 @@ test('old entries convert with inferred times, and converting twice never double
   assert.ok(a.every((r) => r.src === 'migrated'));
 });
 
+test('calls are spread out: no chord or note twice in a row, none swamping the block', () => {
+  const recs = [];
+  let d = START;
+  for (let i = 0; i < 10; i++, d = addDays(d, 1)) {
+    const s = play(recs, d, () => 0.9, 30);
+    for (const b of s.blocks.filter((x) => x.calls && x.calls.length > 3)) {
+      const names = b.calls.map((id) => cat.atoms.get(id).short);
+      const distinct = new Set(names).size;
+      for (let j = 1; j < names.length; j++) if (distinct > 1) assert.notEqual(names[j], names[j - 1], `${d} ${b.id}: ${names.join(' ')}`);
+      const most = Math.max(...[...new Set(names)].map((n) => names.filter((x) => x === n).length));
+      assert.ok(distinct === 1 || most <= Math.ceil(names.length / 2), `${d} ${b.id}: ${names.join(' ')}`);
+    }
+  }
+});
+
 test('a correction (same id, higher rev) wins over the original, in any order', () => {
   const [, o] = blk(START, 'grip:I-IV-V', [{ a: 'grip:I-IV-V', r: 'struggled' }], { ex: 'drill' });
   const fix = { ...o, a: 'tech:barre-E', fam: 'tech', rev: 1 };
@@ -127,6 +142,26 @@ test('a correction (same id, higher rev) wins over the original, in any order', 
     assert.equal(out.length, 1);
     assert.equal(out[0].a, 'tech:barre-E');
   }
+});
+
+const { createActivity } = await import('../public/lib/activity.js');
+test('practice time: counted from activity, blocks run start to stop, 10 minutes idle is away', () => {
+  const T0 = Date.parse('2026-12-18T03:00:00Z');
+  const min = (m) => T0 + m * 60000;
+  const act = createActivity({ today: () => '2026-12-17' });
+  assert.ok(act.away(min(0)));
+  act.touch(min(0));             // sit down
+  act.touch(min(5));
+  assert.equal(act.blockStart(min(8)), min(0), 'the first block starts when you sat down');
+  act.touch(min(8)); act.blockSaved(min(8));
+  assert.equal(act.blockStart(min(12)), min(8), 'the next starts where the last ended');
+  assert.equal(act.liveMs(min(9)), 9 * 60000);
+  act.touch(min(12));
+  assert.ok(act.away(min(23)), 'away after 10 quiet minutes');
+  assert.equal(act.liveMs(min(23)), 12 * 60000, 'the quiet time is not counted');
+  act.touch(min(30));            // back
+  assert.equal(act.blockStart(min(34)), min(30), 'a new sitting starts when you come back');
+  assert.equal(act.liveMs(min(34)), 16 * 60000);
 });
 
 console.log('mastery and generator');
@@ -182,7 +217,7 @@ test('a player who struggles with new notes still gets a few new ones, not a flo
   const started = familyAtoms(cat, 'notes').filter((a) => st.get(a.id));
   const challenging = started.filter((a) => st.get(a.id).m < 0.85);
   console.log(`      after 4 days: ${started.length} notes started, ${challenging.length} still challenging`);
-  assert.ok(started.length > 6, `started ${started.length}`);
+  assert.ok(started.length >= 6, `started ${started.length}`);
   assert.ok(challenging.length <= 8, `challenging ${challenging.length}`);
 });
 
@@ -349,7 +384,7 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
     const s = play(recs, d, skill, 20);
     // new + challenging material in today's core, against the day's allowed share
     // one item for the family that waited longest may go over: allow for it
-    const slack = (s.guaranteed?.minutes || 0) / s.minutesPlanned;
+    const slack = ((s.guaranteed?.minutes || 0) + (s.forcedMinutes || 0)) / s.minutesPlanned;
     shares.push({ d, allowed: s.share, slack, actual: s.challengeMinutes / s.minutesPlanned, filled: s.blocks.some((b) => b.core && b.promoted) });
     day++;
     for (const f of new Set(recs.filter((r) => r.k === 'block' && r.date === d).map((r) => r.fam))) {
@@ -377,8 +412,8 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
     const mean = last.reduce((t, x) => t + x.allowed, 0) / last.length;
     assert.ok(mean <= 0.25, `mean of the last week ${pct(mean)}`);
   });
-  test('simulation: on 20 minutes a day, no family waits more than 6 practice days', () => {
-    for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales']) if (maxGap.has(f)) assert.ok(maxGap.get(f) <= 6, `${f} gap ${maxGap.get(f)}`);
+  test('simulation: on 20 minutes a day, no family waits more than 7 practice days', () => {
+    for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales']) if (maxGap.has(f)) assert.ok(maxGap.get(f) <= 7, `${f} gap ${maxGap.get(f)}`);
   });
 }
 

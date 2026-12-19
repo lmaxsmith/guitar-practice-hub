@@ -21,7 +21,7 @@ export function practiceByDay(records) {
   for (const r of records) {
     if (r.k === 'block') { const x = get(r.date); x.onTaskSec += r.sec || 0; if (r.fam) x.fams.add(r.fam); }
     else if (r.k === 'obs') { const x = get(r.date); x.points++; if (r.fam) x.fams.add(r.fam); }
-    else if (r.k === 'session') get(r.date).logged = r.minutes || 0; // the timer is cumulative: the last log counts
+    else if (r.k === 'session') { const x = get(r.date); x.logged = Math.max(x.logged || 0, r.minutes || 0); } // each log is a running total for the day
   }
   for (const x of days.values()) x.minutes = Math.max(x.logged || 0, Math.round(x.onTaskSec / 60));
   return days;

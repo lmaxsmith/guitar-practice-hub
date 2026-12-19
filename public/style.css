@@ -115,6 +115,8 @@ button.sk { font: inherit; font-size: .82rem; color: inherit; cursor: pointer; }
 .sk-ref { text-decoration: underline dotted; text-underline-offset: 3px; }
 .sk.fresh.sk-ref { color: var(--accent); }
 .progline { line-height: 2; }
+nav .live { position: absolute; right: 10px; bottom: calc(100% + 8px); padding: 3px 11px; border-radius: 999px; font-size: .85rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--green); background: var(--panel); border: 1px solid currentColor; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / .15); }
+@media (min-width: 900px) { nav .live { bottom: auto; top: 50%; right: 16px; transform: translateY(-50%); box-shadow: none; } }
 .focus-groups { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .focus-groups .focus-row { margin: 0; }
 .focus-label { font-size: .82rem; color: var(--muted); align-self: center; margin-right: 2px; }

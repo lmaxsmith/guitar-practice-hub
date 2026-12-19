@@ -95,8 +95,12 @@ pool[F] = skills of family F whose tags the plan has unlocked by `week`
       challenging item: its time; new item: its time × hardness(F); the song of the week: free
     budget left over buys extra calls on granted items (early on, most of each block)
 4. blocks, in urgency order:
-    notes, chords, progs: granted challenge calls + known calls (each known item at most 4×, keys 2×);
-                          due reviews keep their calls; a block short of known material runs short
+    notes, chords, progs: every due challenging skill gets one call (charged to the budget first),
+                          each granted new skill its own calls, every due review one; then granted
+                          challenge calls and known calls are dealt in proportion to weight, at most
+                          4 per known item (keys 2); no name gets more than half the block; calls are
+                          laid out so the same name (G5 on low E or on A) never comes twice in a row;
+                          a block short of known material runs short
     changes: granted pairs + known pairs
     tech, scales, grips, songs: top drill(s); a challenging or new drill without a grant becomes an extra
 5. estimate each block: median of the last 5 runs of that family (from the block records), else a formula
@@ -145,7 +149,8 @@ session  time logged with the timer or typed in
 - `t`, `start`, `end` are ISO timestamps. `date` is the player's local calendar day.
 - `hit`, `value` + `unit`, `rate` are the raw results; `s` is the score as computed when it was recorded. Mastery is always recomputed from the raw fields.
 - `session` groups a sitting: blocks on one device less than two hours apart share an id.
-- Timing comes from the exercises: the caller and key caller stamp each call as it's made; the changes panel starts at the first input and stamps each count; a drill starts at the first touch of anything in it (if you only tapped a mark, the start is guessed at 3 minutes earlier and flagged `startGuessed`).
+- **Timing** (`public/lib/activity.js`): practice time comes from activity: any touch, key or scroll, and every 15 seconds while a click or caller is running. Ten minutes with none of that is away: the gap isn't counted, and the next touch starts a new sitting. A block runs from the end of the previous block in the sitting (or the sitting's start) to when it's saved, so the blocks cover the sitting with no gaps: from when you start to when you stop. If a drill is saved less than 20 seconds into a new sitting (back from being away and marked straight away), its start is guessed from its estimate and flagged `startGuessed`. The callers still stamp each call, and the changes panel each count, as they happen.
+- A live clock (today's practice time) shows above the nav while you're active and on Today's timer card; each saved block also writes a `session` record with the running total (`src: auto`). A day's logged time is the largest session total that day. Practice away from the hub can be entered as a day total.
 - `src` is `live`, `migrated` (converted from the v2 format, timings inferred) or `import-v1` (the first evening, rebuilt from the chat).
 
 **Corrections** are copies of records with the same id and a higher `rev`, kept in a doc of their own (for example `days/2026-12-17_fix-barre`, which moved a mark Logan gave the I–IV–V grip to the barre drill, because the barre chords were what they struggled with). The highest `rev` wins however the docs are read back, so a page still open with the old copy can't undo a correction.

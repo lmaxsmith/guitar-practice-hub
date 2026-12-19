@@ -100,34 +100,51 @@ function rng(seedStr) {
   };
 }
 
-// n weighted picks from items, every item of `must` included.
-function pick(items, weightOf, n, rand, must = []) {
-  const out = must.slice(0, n);
-  if (!items.length) return out;
-  const total = items.reduce((s, a) => s + weightOf(a), 0);
-  while (out.length < n) {
-    let r = rand() * total;
-    let choice = items[items.length - 1];
+// Share k more calls among items in proportion to their weight: each call
+// goes to the item with the most weight per call it already has, and none
+// past `cap`, so one common chord can't swamp a block.
+function deal(counts, items, weightOf, k, cap) {
+  for (let i = 0; i < k; i++) {
+    let best = null;
+    let bestScore = -1;
     for (const a of items) {
-      r -= weightOf(a);
-      if (r <= 0) { choice = a; break; }
+      const c = counts.get(a) || 0;
+      if (c >= cap) continue;
+      const score = weightOf(a) / (c + 1);
+      if (score > bestScore) { best = a; bestScore = score; }
     }
-    out.push(choice);
+    if (!best) break;
+    counts.set(best, (counts.get(best) || 0) + 1);
   }
-  return out;
 }
 
-// Shuffle, then break up immediate repeats where possible.
-function mix(out, rand) {
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
+// Lay the calls out so the same one never comes twice in a row when that can
+// be avoided. Calls that read the same (G5 on low E and G5 on A) count as the
+// same: each call goes to the name with the most calls left that isn't the
+// last one (ties broken at random), then to one of that name's skills.
+export function arrange(counts, rand, keyOf = (a) => a) {
+  const byKey = new Map();
+  for (const [a, c] of counts) {
+    if (c <= 0) continue;
+    const k = keyOf(a);
+    if (!byKey.has(k)) byKey.set(k, []);
+    for (let i = 0; i < c; i++) byKey.get(k).push(a);
   }
-  for (let i = 1; i < out.length; i++) {
-    if (out[i] === out[i - 1]) {
-      const j = out.findIndex((x, k) => k > i && x !== out[i - 1] && x !== out[i + 1]);
-      if (j > 0) [out[i], out[j]] = [out[j], out[i]];
-    }
+  for (const list of byKey.values()) {
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  }
+  const out = [];
+  let prev = null;
+  while (byKey.size) {
+    let options = [...byKey.keys()].filter((k) => k !== prev);
+    if (!options.length) options = [...byKey.keys()];
+    const most = Math.max(...options.map((k) => byKey.get(k).length));
+    const top = options.filter((k) => byKey.get(k).length === most);
+    const k = top[Math.floor(rand() * top.length)];
+    const list = byKey.get(k);
+    out.push(list.pop());
+    if (!list.length) byKey.delete(k);
+    prev = k;
   }
   return out;
 }
@@ -240,7 +257,9 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
         kind: 'calls', n, per, est, unit, minutes: est,
         knownCan: est * Math.min(1, knownItems.length / 3),
         demand: [
-          ...challenging.map((a) => ({ a, calls: 2, cost: unit * 2 })),
+          // a due challenging skill's first call is always given (and charged
+          // up front, below); a grant buys it one more
+          ...challenging.map((a) => ({ a, calls: f.due.has(a.id) ? 1 : 2, cost: unit * (f.due.has(a.id) ? 1 : 2) })),
           ...freshList.map((a) => ({ a, calls: per, cost: unit * per * f.hard, fresh: true })),
         ],
       };
@@ -276,6 +295,17 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
   const grant = (group, budget) => {
     const next = new Map(group.map((f) => [f.family, 0]));
     const used = new Map(group.map((f) => [f.family, 0])); // calls, pairs or drills granted
+    // every challenging skill that's due gets one call: charge those first
+    for (const f of group) {
+      const sh = shapes.get(f.family);
+      if (sh.kind !== 'calls') continue;
+      const k = Math.min(sh.challenging.filter((a) => f.due.has(a.id)).length, sh.n);
+      sh.grantedCalls += k;
+      sh.grantedMin += k * sh.unit;
+      sh.forcedMin = k * sh.unit;
+      budget -= k * sh.unit;
+      used.set(f.family, k);
+    }
     // the family that has waited longest (skipped on at least the last 2
     // practice days, or never started) gets its first item whatever the
     // budget: one a day, so nothing waits indefinitely and the share holds
@@ -292,7 +322,7 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
       sh.grantedCalls += item.calls;
       guaranteedMin = item.cost;
       budget -= item.cost;
-      used.set(f.family, item.calls);
+      used.set(f.family, used.get(f.family) + item.calls);
       next.set(f.family, 1);
     }
     for (let more = true; more;) {
@@ -368,27 +398,47 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
       if (sh.kind === 'calls') {
         const { n, per, est } = sh;
         const chal = [...gc, ...gf];
-        if (!knownItems.length && !chal.length) {
+        if (!knownItems.length && !chal.length && !sh.challenging.length) {
           // nothing to review and no room for anything new today: offer it as an extra
-          const items = [...sh.challenging, ...freshList].slice(0, Math.max(1, Math.floor(n / per / 2)));
-          const calls = mix(pick(items, f.weight, n, rand, items.flatMap((a) => Array(per).fill(a))), rand);
+          const items = freshList.slice(0, Math.max(1, Math.floor(n / per / 2)));
+          const counts = new Map(items.map((a) => [a, per]));
+          deal(counts, items, f.weight, n - per * items.length, Math.ceil(n / items.length) + 1);
+          const calls = arrange(counts, rand);
           blocks.push(make(f, f.family, items, { calls: calls.map((a) => a.id), est, overflow: true, focusAtoms: items, challengeMin: est }));
           continue;
         }
         const dueKnown = knownItems.filter((a) => f.due.has(a.id));
-        // challenge calls as granted, the rest from known material, without
-        // hammering one known item (so a block with little known material runs
-        // short); due reviews always keep their calls
-        const reserved = Math.min(dueKnown.length, Math.floor(n / 2));
-        const chalPart = chal.length ? pick(chal, f.weight, Math.min(n - reserved, sh.grantedCalls), rand, [...gc, ...gf.flatMap((a) => Array(per).fill(a))]) : [];
+        const counts = new Map();
+        const add = (a, k = 1) => counts.set(a, (counts.get(a) || 0) + k);
+        const total = () => [...counts.values()].reduce((x, y) => x + y, 0);
+        // every due challenging skill gets at least one call (it can't improve
+        // without one), each granted new skill its own calls, every due review one
+        for (const a of sh.challenging) if (f.due.has(a.id) || sh.granted.has(a.id)) add(a);
+        for (const a of gf) add(a, per);
+        for (const a of dueKnown.slice(0, Math.floor(n / 2))) add(a);
+        // more challenge calls, as granted
+        const chalItems = [...new Set([...gc, ...gf])];
+        const chalSoFar = [...counts].filter(([a]) => !f.known(a)).reduce((x, [, c]) => x + c, 0);
+        if (chalItems.length) deal(counts, chalItems, f.weight, Math.min(n, sh.grantedCalls) - chalSoFar, Math.max(per + 1, Math.ceil(n / chalItems.length) + 1));
+        // the rest from known material, without hammering one known item (so a
+        // block with little known material runs short)
         const maxRepeat = per === 1 ? 2 : 4;
-        const knownCalls = Math.max(reserved, Math.min(n - chalPart.length, knownItems.length * maxRepeat));
-        const calls = mix([...chalPart, ...pick(knownItems, f.weight, knownCalls, rand, dueKnown.slice(0, knownCalls))], rand);
-        const items = [...new Set(calls)];
+        if (knownItems.length) deal(counts, knownItems, f.weight, n - total(), maxRepeat);
+        // no name may take more than half the block, or it would have to repeat back to back
+        for (;;) {
+          const byName = new Map();
+          for (const [a, c] of counts) byName.set(a.short, (byName.get(a.short) || 0) + c);
+          const [name, top] = [...byName].sort((x, y) => y[1] - x[1])[0] || [];
+          if (!name || byName.size < 2 || top <= total() - top + 1) break;
+          const trim = [...counts].filter(([a, c]) => a.short === name && c > 0).sort((x, y) => f.known(y[0]) - f.known(x[0]) || y[1] - x[1])[0][0];
+          counts.set(trim, counts.get(trim) - 1);
+        }
+        const calls = arrange(counts, rand, (a) => a.short);
+        const items = [...counts.keys()];
         blocks.push(make(f, f.family, items, {
           calls: calls.map((a) => a.id), est: (est * calls.length) / n,
-          challengeMin: (est * calls.reduce((s, a) => s + chalWeight(a), 0)) / n,
-          focusAtoms: [...new Set([...dueKnown, ...gf, ...gc, ...knownItems])].filter((a) => items.includes(a)).slice(0, 12),
+          challengeMin: (est * calls.reduce((x, a) => x + chalWeight(a), 0)) / n,
+          focusAtoms: [...new Set([...dueKnown, ...gf, ...sh.challenging, ...knownItems])].filter((a) => items.includes(a)).slice(0, 12),
         }));
       } else if (sh.kind === 'pairs') {
         const chosen = [...gc, ...gf];
@@ -490,7 +540,7 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
   let coreShare;
   const seen = new Set();
   for (let iter = 0; iter < 4; iter++) {
-    for (const sh of shapes.values()) { sh.granted = new Set(); sh.grantedMin = 0; sh.grantedCalls = 0; }
+    for (const sh of shapes.values()) { sh.granted = new Set(); sh.grantedMin = 0; sh.grantedCalls = 0; sh.forcedMin = 0; }
     guaranteed = null;
     guaranteedMin = 0;
     const core = fams.filter((f) => coreSet.has(f.family));
@@ -524,6 +574,8 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
     challengeMinutes: Math.round(core.reduce((s, b) => s + b.challengeMin, 0) * 10) / 10,
     share: coreShare.share,
     guaranteed: guaranteed && core.some((b) => b.family === guaranteed) ? { family: guaranteed, minutes: guaranteedMin } : null,
+    // calls given whatever the budget: one per due challenging skill in the core's call blocks
+    forcedMinutes: core.reduce((x, b) => x + (shapes.get(b.family)?.forcedMin || 0), 0),
     knownFill: coreShare.knownFill,
     hardness: Object.fromEntries(fams.map((f) => [f.family, Math.round(f.hard * 100) / 100])),
     blocks: ordered,
