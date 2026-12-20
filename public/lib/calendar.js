@@ -21,9 +21,13 @@ export function practiceByDay(records) {
   for (const r of records) {
     if (r.k === 'block') { const x = get(r.date); x.onTaskSec += r.sec || 0; if (r.fam) x.fams.add(r.fam); }
     else if (r.k === 'obs') { const x = get(r.date); x.points++; if (r.fam) x.fams.add(r.fam); }
-    else if (r.k === 'session') { const x = get(r.date); x.logged = Math.max(x.logged || 0, r.minutes || 0); } // each log is a running total for the day
+    else if (r.k === 'session') {
+      const x = get(r.date);
+      if (r.src === 'manual') { if (!x.manualEnd || r.end > x.manualEnd) { x.manual = r.minutes || 0; x.manualEnd = r.end; } } // a total you typed: the latest wins
+      else x.logged = Math.max(x.logged || 0, r.minutes || 0); // the clock's running total for the day
+    }
   }
-  for (const x of days.values()) x.minutes = Math.max(x.logged || 0, Math.round(x.onTaskSec / 60));
+  for (const x of days.values()) x.minutes = x.manual != null ? x.manual : Math.max(x.logged || 0, Math.round(x.onTaskSec / 60));
   return days;
 }
 

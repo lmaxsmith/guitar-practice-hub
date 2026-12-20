@@ -48,7 +48,10 @@ export function replay(cat, records, beforeDate = '9999-12-31') {
       states.set(ob.a, st);
     }
     st.n += 1;
-    st.m = st.n === 1 ? s : st.m + ALPHA[atom.kind] * (s - st.m);
+    // answers tapped on the screen (memorising, not playing) count half as much
+    const tap = ob.mode === 'tap';
+    const alpha = ALPHA[atom.kind] * (tap ? 0.5 : 1);
+    st.m = st.n === 1 && !tap ? s : st.m + alpha * (s - st.m);
     const d = st.days.get(ob.date) || { sum: 0, n: 0 };
     d.sum += s;
     d.n += 1;

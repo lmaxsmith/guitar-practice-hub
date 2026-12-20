@@ -76,7 +76,7 @@ export function chordBox(v, { size = 110, title = true } = {}) {
 // opts: from, to, highlight (string number), dots [{string, fret, label, cls}],
 // heat (string, fret) -> {v: 0..1 | null, label}
 
-export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat = null, labels = true } = {}) {
+export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat = null, labels = true, tap = null } = {}) {
   const fw = 50;
   const left = from === 0 ? 56 : 26;
   const W = left + (to - Math.max(from, 1) + 1) * fw + 10;
@@ -122,6 +122,17 @@ export function fretboard({ from = 0, to = 12, highlight = null, dots = [], heat
     }
   }
 
+
+  // tap mode: a target on every fret of one string
+  if (tap) {
+    for (let f = from; f <= to; f++) {
+      const x0 = f === 0 ? 2 : left + (f - Math.max(from, 1)) * fw;
+      const w = f === 0 ? left - 4 : fw;
+      const r = svg('rect', { x: x0, y: sy(tap.string) - 16, width: w, height: 32, class: 'fb-tap', role: 'button', 'aria-label': f === 0 ? 'Open string' : `Fret ${f}` });
+      r.addEventListener('pointerdown', (e) => { e.preventDefault(); tap.onTap(f); });
+      el.append(r);
+    }
+  }
 
   for (const d of dots) {
     el.append(svg('circle', { cx: fx(d.fret), cy: sy(d.string), r: 12.5, class: `fb-dot ${d.cls || ''}` }));

@@ -9,7 +9,7 @@ import { changeCharts, drillTiles } from './lib/charts.js';
 import { openStorage } from './lib/storage.js';
 import { chordBox, fretboard, scaleDiagram, rich, installPopover, heatColor, rhythmGrid, linkList } from './lib/diagrams.js';
 import { h, openCaller, openKeyCaller, changesPanel, drillPanel, stopActive, stopOrphans, isPlaying } from './lib/exercises.js';
-import { createActivity, AFK_MS } from './lib/activity.js';
+import { createClock, FORGET_MS } from './lib/activity.js';
 import { localToday, isDate, addDays, diffDays } from './lib/dates.js';
 import * as T from './lib/theory.js';
 
@@ -33,6 +33,7 @@ async function boot() {
     await loadData();
     S.store.subscribe((raw) => {
       S.records = normalize(raw, S.cat);
+      seedClock();
       if (document.querySelector('.overlay') || document.activeElement?.matches('input, select')) S.pending = true;
       else render(true);
     });
@@ -78,35 +79,63 @@ function render(keepScroll) {
   stopOrphans(); // a click whose block was saved or left behind stops with it
 }
 
-// ------------------------------------------------------------- activity ---
-// Practice time comes from what you do: touches, keys, scrolling, and a click
-// or caller running. Ten minutes of none of that is away.
+// ---------------------------------------------------------------- clock ---
+// Practice time: Start and Stop are yours, and starting an exercise starts it
+// too. It counts whether or not you touch anything. Forgotten (20 minutes
+// with no touch, key, scroll, click or caller), it stops itself and takes
+// back the time since your last interaction.
 
-const activity = createActivity({ today: localToday });
+const clock = createClock({
+  today: localToday,
+  onStop: ({ date, minutes }) => { if (S.store && minutes > 0) logClock(date, minutes); },
+});
+try { localStorage.removeItem('gph:activity'); } catch { /* fine */ }
 const clockText = (ms) => {
   const s = Math.floor(ms / 1000);
   const hh = Math.floor(s / 3600);
   const mm = Math.floor((s % 3600) / 60);
   return `${hh ? `${hh}:${String(mm).padStart(2, '0')}` : mm}:${String(s % 60).padStart(2, '0')}`;
 };
+const timeOf = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+// the day's total so far, as a session record (the latest per day counts)
+async function logClock(date, minutes) {
+  const end = Date.now();
+  const rec = sessionRecord({ session: sessionId(date), date, start: clock.sittingStart() ?? end, end, minutes, src: 'timer' });
+  S.records.push(rec);
+  try { await S.store.append([rec]); } catch { /* kept on the page */ }
+}
+
+// a clock that's new on this device carries on from what's already saved for today
+function seedClock() {
+  const today = localToday();
+  const saved = Math.max(0, ...S.records.filter((r) => r.k === 'session' && r.date === today && r.src !== 'manual').map((r) => r.minutes || 0));
+  clock.seed(today, saved * 60000);
+}
 
 function watchActivity() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
-    window.addEventListener(ev, () => activity.touch(), { capture: true, passive: true });
+    window.addEventListener(ev, () => clock.touch(), { capture: true, passive: true });
   }
-  // the live clock: in the nav on every page, and on Today's timer card
-  const pill = h('span', { class: 'live', role: 'timer', 'aria-live': 'off', hidden: true });
+  window.addEventListener('gph:began', () => { clock.start(); clock.touch(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && clock.running()) logClock(localToday(), Math.round(clock.liveMs() / 60000));
+  });
+  seedClock();
+  // the live clock: above the menu on every page while it runs, and on Today's timer card
+  const pill = h('a', { class: 'live', href: '#today', role: 'timer', 'aria-live': 'off', hidden: true, title: 'Practice time today' });
   document.querySelector('nav').append(pill);
   let ticks = 0;
+  let wasRunning = clock.running();
   setInterval(() => {
-    if (isPlaying() && ++ticks % 15 === 0) activity.touch(); // playing along with the click counts
-    const away = activity.away();
-    const text = clockText(activity.liveMs());
-    pill.hidden = away;
+    if (isPlaying() && ++ticks % 15 === 0) clock.touch(); // playing along with the click counts
+    clock.check();
+    const running = clock.running();
+    const text = clockText(clock.liveMs());
+    pill.hidden = !running;
     pill.textContent = `● ${text}`;
-    pill.title = 'Practice time today. Pauses after 10 minutes with no activity.';
     for (const el of document.querySelectorAll('[data-live-clock]')) el.textContent = text;
-    for (const el of document.querySelectorAll('[data-live-state]')) el.textContent = away ? 'paused: no activity for 10 minutes' : 'counting';
+    if (running !== wasRunning) { wasRunning = running; if (viewName() === 'today' && !document.querySelector('.overlay')) render(true); }
   }, 1000);
 }
 
@@ -136,12 +165,12 @@ function sessionId(date) {
 async function record(b, obs, meta = {}) {
   stopActive();
   const end = Math.max(meta.end || 0, Date.now());
-  activity.touch(end);
-  let start = activity.blockStart(end);
+  clock.touch(end);
+  let start = clock.blockStart(end);
   // came back after being away and marked straight away: the time is unknown, so guess it
   const guessed = end - start < 20000 && (b.exercise === 'drill' || b.exercise === 'extra');
   if (guessed) start = end - (b.est || 3) * 60000;
-  activity.blockSaved(end);
+  clock.blockSaved(end);
   const date = localToday();
   const { start: _s, end: _e, ...rest } = meta;
   const recs = blockRecords({
@@ -149,9 +178,9 @@ async function record(b, obs, meta = {}) {
     start, end, obs: obs.map((o) => ({ ...o, t: o.t || end })),
     meta: { ...rest, ...(guessed ? { startGuessed: true } : {}) },
   });
-  // today's practice time so far, from the live clock
-  const minutes = Math.round(activity.liveMs(end) / 60000);
-  if (minutes > 0) recs.push(sessionRecord({ session: sessionId(date), date, start: activity.sittingStart() ?? start, end, minutes, src: 'auto' }));
+  // today's practice time so far, from the clock
+  const minutes = Math.round(clock.liveMs(end) / 60000);
+  if (minutes > 0) recs.push(sessionRecord({ session: sessionId(date), date, start: clock.sittingStart() ?? start, end, minutes, src: 'timer' }));
   S.records.push(...recs);
   S.again.delete(b.id);
   render(true);
@@ -293,9 +322,21 @@ function since(b) {
   return `last done ${b.daysSince} days ago`;
 }
 
+// A new set of calls for a block, from your results so far today: for going
+// again right away. Each go gets a fresh shuffle.
+function freshCalls(b) {
+  S.goes = (S.goes || 0) + 1;
+  const today = localToday();
+  const sess = buildSession({ cat: S.cat, plan: S.plan, settings: S.settings, records: S.records, today, live: true, seed: `:again${S.goes}` });
+  const nb = sess.blocks.find((x) => x.family === b.family && x.calls?.length);
+  return nb ? nb.calls : b.calls;
+}
+
 function blockCard(b, n) {
   const st = (id) => S.states.get(id);
   const again = S.again.has(b.id);
+  // going again on a done block: new calls from today's results
+  if (again && b.calls) b = { ...b, calls: (S.againCalls ||= {})[b.id] ||= freshCalls(b) };
   const card = h('article', { class: `card block${b.done ? ' done' : ''}${b.core ? '' : ' extra'}`, id: `b-${b.id.replace(/[^a-z0-9]/gi, '-')}` });
   const note = since(b);
   card.append(h('div', { class: 'block-head' },
@@ -305,7 +346,7 @@ function blockCard(b, n) {
     ...(note && !b.done ? [h('div', { class: 'muted small since' }, note)] : []));
 
   if (b.done && !again) {
-    card.append(resultSummary(b), h('button', { class: 'link', type: 'button', onclick: () => { S.again.add(b.id); render(true); } }, 'Do it again'));
+    card.append(resultSummary(b), h('button', { class: 'link', type: 'button', onclick: () => { S.again.add(b.id); if (S.againCalls) delete S.againCalls[b.id]; render(true); } }, b.calls ? 'Go again with new calls' : 'Do it again'));
     return card;
   }
 
@@ -318,12 +359,12 @@ function blockCard(b, n) {
       h('p', { class: 'detail' }, b.family === 'notes'
         ? 'The hub calls a note and lights up its string. Find it within the count, then it shows you where it is. ★ marks notes that are new today; the rest come back until they stick.'
         : rich(chordFinderText(b), S.cat)),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => openCaller({ block: b, cat: S.cat, onSave: save }) }, `Start: ${b.calls.length} calls`));
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openCaller({ block: b, cat: S.cat, onSave: save, nextCalls: () => freshCalls(b) }) }, `Start: ${b.calls.length} calls`));
   } else if (b.exercise === 'key-caller') {
     card.append(
       h('p', { class: 'detail' }, rich('The game. A key and a progression in [[term:roman-numerals]], a [[term:count-in]], and a bass note on each change. Come in by bar 2.', S.cat)),
       h('p', { class: 'small' }, h('strong', {}, 'Rounds: '), b.calls.map((id) => T.pretty(S.cat.atoms.get(id).short)).join(' · ')),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => openKeyCaller({ block: b, cat: S.cat, onSave: save }) }, 'Play the game'));
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openKeyCaller({ block: b, cat: S.cat, onSave: save, nextCalls: () => freshCalls(b) }) }, 'Play the game'));
   } else if (b.exercise === 'changes') {
     card.append(changesPanel({ block: b, cat: S.cat, states: S.states, onSave: save }));
   } else {
@@ -346,7 +387,8 @@ function resultSummary(b) {
 }
 
 function sessionTimer(today) {
-  const logged = Math.max(0, ...S.records.filter((r) => r.k === 'session' && r.date === today).map((r) => r.minutes || 0));
+  const manualRecs = S.records.filter((r) => r.k === 'session' && r.date === today && r.src === 'manual');
+  const manualNow = manualRecs.length ? manualRecs.reduce((a, b) => (a.end > b.end ? a : b)).minutes : null;
   const manual = h('input', { type: 'number', min: 0, max: 600, inputmode: 'numeric', placeholder: 'min', 'aria-label': 'Total minutes today' });
   const save = h('button', { class: 'btn ghost', type: 'button' }, 'Save');
   save.onclick = async () => {
@@ -358,15 +400,21 @@ function sessionTimer(today) {
     render(true);
     try { await S.store.append([rec]); toast(`Today: ${minutes} min`); } catch { toast('Couldn’t save the time.', true); }
   };
-  const away = activity.away();
+  const running = clock.running();
+  const toggle = h('button', { class: `btn ${running ? '' : 'primary'} clock-btn`, type: 'button' }, running ? 'Stop' : 'Start');
+  toggle.onclick = () => { if (clock.running()) clock.stop(); else clock.start(); render(true); };
+  const forgot = clock.forgotAt();
+  const state = running ? 'practice time today, counting'
+    : forgot ? `Stopped itself: nothing for ${FORGET_MS / 60000} minutes after ${timeOf(forgot)}, so the time after that isn't counted.`
+      : 'practice time today, stopped';
   return h('div', { class: 'card timer-card' },
     h('div', { class: 'row wrap' },
-      h('span', { class: 'clock', 'data-live-clock': '' }, clockText(activity.liveMs())),
-      h('span', { class: 'muted small' }, 'practice time today, ', h('span', { 'data-live-state': '' }, away ? 'paused: no activity for 10 minutes' : 'counting'))),
-    h('details', { class: 'small' }, h('summary', {}, 'Practised away from the hub too?'),
+      h('span', { class: 'clock', 'data-live-clock': '' }, clockText(clock.liveMs())), toggle,
+      h('span', { class: 'muted small' }, state)),
+    h('details', { class: 'small' }, h('summary', {}, 'Practised away from the hub, or the clock is off?'),
       h('div', { class: 'row wrap' }, h('label', { class: 'val' }, manual, h('span', {}, 'minutes in total today')), save,
-        logged ? h('span', { class: 'muted small' }, `Saved for today: ${logged} min`) : null),
-      h('p', { class: 'muted small' }, `The clock counts while you use the hub or a click is running, and pauses after ${AFK_MS / 60000} minutes with no activity.`)));
+        manualNow != null ? h('span', { class: 'muted small' }, `You set today to ${manualNow} min`) : null),
+      h('p', { class: 'muted small' }, `Start and Stop are yours, and starting an exercise starts the clock. It counts whether or not you touch anything. If you forget it, after ${FORGET_MS / 60000} minutes with no taps, keys or a click running it stops itself and takes back the time since your last tap. A total you type here is today's time.`)));
 }
 
 // --------------------------------------------------------------- progress ---

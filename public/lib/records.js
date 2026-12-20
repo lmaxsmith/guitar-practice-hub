@@ -47,7 +47,7 @@ export function blockRecords({ cat, session, date, block, ex, fam, start, end, o
     v: V, k: 'block', id: ids?.block || uid(), session, date, block, ex, fam,
     start: startIso, end: endIso, sec: Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000)), src,
   };
-  for (const k of ['bpm', 'beats', 'bars', 'startGuessed']) if (meta[k] != null) b[k] = meta[k];
+  for (const k of ['bpm', 'beats', 'bars', 'mode', 'startGuessed']) if (meta[k] != null) b[k] = meta[k];
   const recs = [b];
   obs.forEach((o, i) => {
     const atom = cat.atoms.get(o.a);
@@ -58,6 +58,8 @@ export function blockRecords({ cat, session, date, block, ex, fam, start, end, o
       s: atom ? Math.round(scoreOf(atom, { ...o, ...raw }) * 1000) / 1000 : (o.s ?? null), src,
     };
     if (o.bpm ?? meta.bpm) r.bpm = o.bpm ?? meta.bpm;
+    if (meta.mode) r.mode = meta.mode; // 'tap': answered on the screen, not played
+    if (o.ms != null) r.ms = o.ms; // time to answer
     recs.push(r);
   });
   return recs;

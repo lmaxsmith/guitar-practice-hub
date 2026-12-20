@@ -134,6 +134,19 @@ test('calls are spread out: no chord or note twice in a row, none swamping the b
   }
 });
 
+test('going again uses today\'s results: aced notes make room for new ones at once', () => {
+  const morning = buildSession({ cat, plan, settings, records: [], today: START });
+  const notes = morning.blocks.find((b) => b.family === 'notes');
+  const recs = blk(START, 'notes', notes.calls.map((a) => ({ a, s: 1 })), { ex: 'note-finder' });
+  const same = buildSession({ cat, plan, settings, records: recs, today: START });
+  assert.deepEqual(same.blocks.find((b) => b.family === 'notes').calls, notes.calls, 'the day\'s plan stays put');
+  const again = buildSession({ cat, plan, settings, records: recs, today: START, live: true, seed: ':again1' }).blocks.find((b) => b.family === 'notes');
+  const before = new Set(notes.calls);
+  assert.ok(again.calls.some((a) => !before.has(a)), 'new notes come in');
+  const again2 = buildSession({ cat, plan, settings, records: recs, today: START, live: true, seed: ':again2' }).blocks.find((b) => b.family === 'notes');
+  assert.notDeepEqual(again2.calls, again.calls, 'each go is a fresh shuffle');
+});
+
 test('a correction (same id, higher rev) wins over the original, in any order', () => {
   const [, o] = blk(START, 'grip:I-IV-V', [{ a: 'grip:I-IV-V', r: 'struggled' }], { ex: 'drill' });
   const fix = { ...o, a: 'tech:barre-E', fam: 'tech', rev: 1 };
@@ -144,24 +157,29 @@ test('a correction (same id, higher rev) wins over the original, in any order', 
   }
 });
 
-const { createActivity } = await import('../public/lib/activity.js');
-test('practice time: counted from activity, blocks run start to stop, 10 minutes idle is away', () => {
-  const T0 = Date.parse('2026-12-18T03:00:00Z');
+const { createClock } = await import('../public/lib/activity.js');
+test('practice clock: your start and stop; counts untouched; stops itself only when forgotten', () => {
+  const T0 = Date.parse('2026-12-20T05:00:00Z');
   const min = (m) => T0 + m * 60000;
-  const act = createActivity({ today: () => '2026-12-17' });
-  assert.ok(act.away(min(0)));
-  act.touch(min(0));             // sit down
-  act.touch(min(5));
-  assert.equal(act.blockStart(min(8)), min(0), 'the first block starts when you sat down');
-  act.touch(min(8)); act.blockSaved(min(8));
-  assert.equal(act.blockStart(min(12)), min(8), 'the next starts where the last ended');
-  assert.equal(act.liveMs(min(9)), 9 * 60000);
-  act.touch(min(12));
-  assert.ok(act.away(min(23)), 'away after 10 quiet minutes');
-  assert.equal(act.liveMs(min(23)), 12 * 60000, 'the quiet time is not counted');
-  act.touch(min(30));            // back
-  assert.equal(act.blockStart(min(34)), min(30), 'a new sitting starts when you come back');
-  assert.equal(act.liveMs(min(34)), 16 * 60000);
+  const stops = [];
+  const clock = createClock({ today: () => '2026-12-19', onStop: (x) => stops.push(x) });
+  clock.start(min(0));
+  assert.equal(clock.liveMs(min(15)), 15 * 60000, 'counts while you play without touching');
+  clock.touch(min(15));
+  clock.stop(min(25));
+  assert.equal(clock.liveMs(min(40)), 25 * 60000, 'stopped means stopped');
+  assert.equal(stops.at(-1).minutes, 25);
+  clock.start(min(50));
+  clock.touch(min(52));
+  assert.ok(clock.running());
+  clock.check(min(80));          // 28 minutes with nothing: forgotten
+  assert.ok(!clock.running(), 'stops itself when forgotten');
+  assert.equal(clock.liveMs(min(80)), 27 * 60000, 'and takes back the time since the last touch');
+  assert.ok(stops.at(-1).forgot);
+  clock.start(min(100));
+  assert.equal(clock.blockStart(min(104)), min(100), 'a block starts no earlier than the clock');
+  clock.blockSaved(min(104));
+  assert.equal(clock.blockStart(min(109)), min(104), 'the next starts where the last ended');
 });
 
 console.log('mastery and generator');

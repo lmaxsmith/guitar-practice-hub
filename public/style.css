@@ -321,3 +321,21 @@ table.heat td.cell.none { color: var(--muted); }
 .spark-line { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
 .spark-dot { fill: var(--ink); }
 .spark-goal { stroke: var(--green); stroke-width: 1; stroke-dasharray: 3 3; }
+
+/* callers: marking misses, the trail, tap mode */
+.btn kbd { font: 600 .7rem/1 inherit; padding: 3px 6px; margin-left: 8px; border-radius: 5px; border: 1px solid currentColor; opacity: .75; vertical-align: middle; }
+.sticky-miss { position: sticky; bottom: 10px; width: 100%; z-index: 2; }
+.btn.miss.flash { animation: missflash .35s ease-out; }
+@keyframes missflash { from { transform: scale(1.04); box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 35%, transparent); } to { transform: none; box-shadow: none; } }
+.trail { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 8px 0; }
+.tdot { width: 10px; height: 10px; border-radius: 50%; }
+.tdot.got { background: var(--green); }
+.tdot.miss { background: var(--red); }
+.phase.miss { background: var(--red); color: #fff; }
+.fb-tap { fill: transparent; cursor: pointer; }
+.fb-tap:hover { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.fb-dot.wrong { fill: var(--red); stroke: none; }
+.tapbar { height: 6px; border-radius: 3px; background: var(--heat-none); overflow: hidden; margin: 6px 0 10px; }
+.tapbar span { display: block; height: 100%; width: 100%; background: var(--accent); }
+.board.tap .fretboard { touch-action: manipulation; }
+.timer-card .clock-btn { min-width: 7.5em; }

@@ -176,8 +176,11 @@ function lastPairs(blockRecs, records, today) {
   return Math.max(1, n / last.length);
 }
 
-export function buildSession({ cat, plan, settings, records, today, kind: requestedKind }) {
-  const states = replay(cat, records, today); // as of the start of today
+// `live`: plan from your results so far today too (for going again right
+// away), with `seed` for a fresh shuffle. Otherwise the day's plan uses state
+// as of the start of today, so reloading never reshuffles.
+export function buildSession({ cat, plan, settings, records, today, kind: requestedKind, live = false, seed = '' }) {
+  const states = replay(cat, records, live ? addDays(today, 1) : today);
   const obsBefore = records.filter((r) => r.k === 'obs' && r.date < today);
   const blockRecs = records.filter((r) => r.k === 'block');
   const week = currentWeek(plan, settings, records, today);
@@ -385,7 +388,7 @@ export function buildSession({ cat, plan, settings, records, today, kind: reques
   const buildBlocks = () => {
     const blocks = [];
     for (const f of fams) {
-      const rand = rng(`${today}:${f.family}`);
+      const rand = rng(`${today}:${f.family}${seed}`);
       const sh = shapes.get(f.family);
       const { knownItems, freshList } = sh;
       const gc = sh.challenging.filter((a) => sh.granted.has(a.id));
