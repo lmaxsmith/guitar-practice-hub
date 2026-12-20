@@ -233,12 +233,7 @@ function viewToday() {
   if (S.store.warning) parts.push(h('div', { class: 'note warn' }, S.store.warning));
   parts.push(sessionTimer(today));
 
-  const sharePct = Math.round(sess.share * 100);
-  const floorPct = Math.round(sess.rules.newShare * 100);
-  parts.push(h('p', { class: 'muted small' }, `Most urgent first: whatever has waited longest and needs the most work. `,
-    sharePct > floorPct
-      ? `Today up to ${sharePct}% of the core can be new or still-challenging material, because ${Math.round(sess.knownFill * 100)}% of it can be filled with things you already play well. That tightens toward ${floorPct}% as more of it is under your fingers. Anything you ace on arrival counts as known.`
-      : `New and still-challenging material is held to ${floorPct}% of the core; the rest is things you already play well. Anything you ace on arrival counts as known. Mastered skills still come back, just rarely.`));
+  parts.push(h('p', { class: 'muted small' }, 'Most urgent first: whatever has waited longest and needs the most work. The note finder, chord finder and key game run like flashcards: anything new comes back in the same run until you\'ve got it three times, anything you\'re still learning twice, with more calls in between as it sticks. Reviews come once each; things you already know only fill the gaps.'));
   let shownCut = false;
   sess.blocks.forEach((b, i) => {
     if (!b.core && !shownCut) {
@@ -309,7 +304,7 @@ function focusRow(b) {
 
 // What today's chord finder calls, in words: only the shapes it will actually call.
 function chordFinderText(b) {
-  const atoms = b.calls.map((id) => S.cat.atoms.get(id));
+  const atoms = b.atoms.map((id) => S.cat.atoms.get(id));
   const tags = [...new Set(atoms.map((a) => a.tags[0]))];
   const strings = [...new Set(atoms.map((a) => S.cat.voicings.get(a.voicing).rootString))];
   const where = strings.length === 1 ? `the ${T.STRING_NAME[strings[0]]} string` : 'the string the call names';
@@ -322,21 +317,21 @@ function since(b) {
   return `last done ${b.daysSince} days ago`;
 }
 
-// A new set of calls for a block, from your results so far today: for going
-// again right away. Each go gets a fresh shuffle.
-function freshCalls(b) {
+// A new run for a call drill, from your results so far today: for going
+// again right away. What stuck makes room for what's next.
+function freshPlan(b) {
   S.goes = (S.goes || 0) + 1;
   const today = localToday();
   const sess = buildSession({ cat: S.cat, plan: S.plan, settings: S.settings, records: S.records, today, live: true, seed: `:again${S.goes}` });
-  const nb = sess.blocks.find((x) => x.family === b.family && x.calls?.length);
-  return nb ? nb.calls : b.calls;
+  const nb = sess.blocks.find((x) => x.family === b.family && x.queue);
+  return nb ? { queue: nb.queue, calls: nb.calls, atoms: nb.atoms } : { queue: b.queue, calls: b.calls, atoms: b.atoms };
 }
 
 function blockCard(b, n) {
   const st = (id) => S.states.get(id);
   const again = S.again.has(b.id);
   // going again on a done block: new calls from today's results
-  if (again && b.calls) b = { ...b, calls: (S.againCalls ||= {})[b.id] ||= freshCalls(b) };
+  if (again && b.queue) b = { ...b, ...((S.againCalls ||= {})[b.id] ||= freshPlan(b)) };
   const card = h('article', { class: `card block${b.done ? ' done' : ''}${b.core ? '' : ' extra'}`, id: `b-${b.id.replace(/[^a-z0-9]/gi, '-')}` });
   const note = since(b);
   card.append(h('div', { class: 'block-head' },
@@ -346,7 +341,7 @@ function blockCard(b, n) {
     ...(note && !b.done ? [h('div', { class: 'muted small since' }, note)] : []));
 
   if (b.done && !again) {
-    card.append(resultSummary(b), h('button', { class: 'link', type: 'button', onclick: () => { S.again.add(b.id); if (S.againCalls) delete S.againCalls[b.id]; render(true); } }, b.calls ? 'Go again with new calls' : 'Do it again'));
+    card.append(resultSummary(b), h('button', { class: 'link', type: 'button', onclick: () => { S.again.add(b.id); if (S.againCalls) delete S.againCalls[b.id]; render(true); } }, b.queue ? 'Go again with new calls' : 'Do it again'));
     return card;
   }
 
@@ -357,14 +352,14 @@ function blockCard(b, n) {
   if (b.exercise === 'note-finder' || b.exercise === 'chord-finder') {
     card.append(
       h('p', { class: 'detail' }, b.family === 'notes'
-        ? 'The hub calls a note and lights up its string. Find it within the count, then it shows you where it is. ★ marks notes that are new today; the rest come back until they stick.'
+        ? 'The hub calls a note and lights up its string. Find it within the count, then it shows you where it is. ★ marks notes that are new today. Each comes back in the run until it sticks.'
         : rich(chordFinderText(b), S.cat)),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => openCaller({ block: b, cat: S.cat, onSave: save, nextCalls: () => freshCalls(b) }) }, `Start: ${b.calls.length} calls`));
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openCaller({ block: b, cat: S.cat, onSave: save, nextPlan: () => freshPlan(b) }) }, `Start: about ${b.calls.length} calls`));
   } else if (b.exercise === 'key-caller') {
     card.append(
       h('p', { class: 'detail' }, rich('The game. A key and a progression in [[term:roman-numerals]], a [[term:count-in]], and a bass note on each change. Come in by bar 2.', S.cat)),
-      h('p', { class: 'small' }, h('strong', {}, 'Rounds: '), b.calls.map((id) => T.pretty(S.cat.atoms.get(id).short)).join(' · ')),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => openKeyCaller({ block: b, cat: S.cat, onSave: save, nextCalls: () => freshCalls(b) }) }, 'Play the game'));
+      h('p', { class: 'small' }, h('strong', {}, 'Keys today: '), [...new Set(b.atoms.map((id) => T.pretty(S.cat.atoms.get(id).short)))].join(' · '), ` (about ${b.calls.length} rounds)`),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openKeyCaller({ block: b, cat: S.cat, onSave: save, nextPlan: () => freshPlan(b) }) }, 'Play the game'));
   } else if (b.exercise === 'changes') {
     card.append(changesPanel({ block: b, cat: S.cat, states: S.states, onSave: save }));
   } else {

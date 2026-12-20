@@ -10,6 +10,7 @@ import { buildSession, currentWeek, ready } from '../public/lib/generator.js';
 import { blockRecords, normalize } from '../public/lib/records.js';
 import { addDays, diffDays } from '../public/lib/dates.js';
 import * as T from '../public/lib/theory.js';
+import { createQueue, runQueue } from '../public/lib/queue.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'curriculum', f), 'utf8'));
@@ -34,14 +35,21 @@ function blk(date, block, obs, { fam, ex = 'x', startMin = 0, minutes = 4 } = {}
   });
 }
 
+const keyOf = (id) => cat.atoms.get(id).short;
+
 // A simulated player who does the blocks in order and stops when time's up.
 function play(recs, date, skill = () => 0.8, minutes = 20) {
   const s = buildSession({ cat, plan, settings, records: recs, today: date });
   let used = 0;
   for (const b of s.blocks) {
     if (used >= minutes) break;
-    const ids = b.calls || b.atoms;
-    const obs = ids.map((a) => {
+    if (b.queue) {
+      const obs = runQueue({ ...b.queue, keyOf }, (a) => rand() < skill(a, date)).map((c) => ({ a: c.id, s: c.ok ? 1 : 0 }));
+      recs.push(...blk(date, b.id, obs, { fam: b.family, ex: b.exercise, startMin: used, minutes: b.est }));
+      used += b.est;
+      continue;
+    }
+    const obs = b.atoms.map((a) => {
       const atom = cat.atoms.get(a);
       const p = skill(a, date);
       if (atom.kind === 'hit') return { a, s: rand() < p ? 1 : 0 };
@@ -119,32 +127,87 @@ test('old entries convert with inferred times, and converting twice never double
   assert.ok(a.every((r) => r.src === 'migrated'));
 });
 
-test('calls are spread out: no chord or note twice in a row, none swamping the block', () => {
+test('calls are spread out: no chord or note twice in a row', () => {
   const recs = [];
   let d = START;
   for (let i = 0; i < 10; i++, d = addDays(d, 1)) {
     const s = play(recs, d, () => 0.9, 30);
-    for (const b of s.blocks.filter((x) => x.calls && x.calls.length > 3)) {
-      const names = b.calls.map((id) => cat.atoms.get(id).short);
-      const distinct = new Set(names).size;
-      for (let j = 1; j < names.length; j++) if (distinct > 1) assert.notEqual(names[j], names[j - 1], `${d} ${b.id}: ${names.join(' ')}`);
-      const most = Math.max(...[...new Set(names)].map((n) => names.filter((x) => x === n).length));
-      assert.ok(distinct === 1 || most <= Math.ceil(names.length / 2), `${d} ${b.id}: ${names.join(' ')}`);
+    for (const b of s.blocks.filter((x) => x.queue)) {
+      const run = runQueue({ ...b.queue, keyOf }, () => rand() < 0.8);
+      const names = run.map((c) => keyOf(c.id));
+      if (new Set(names).size < 2) continue;
+      for (let j = 1; j < names.length; j++) assert.notEqual(names[j], names[j - 1], `${d} ${b.id}: ${names.join(' ')}`);
     }
   }
 });
 
-test('going again uses today\'s results: aced notes make room for new ones at once', () => {
+console.log('\nflashcard runs');
+{
+  const ids = (k, p = 'x') => Array.from({ length: k }, (_, i) => `${p}${i}`);
+  const slots = (run, id) => run.map((c, i) => (c.id === id ? i : -1)).filter((i) => i >= 0);
+  test('a new skill comes back until it is right 3 times: 2 calls between, then 5', () => {
+    const run = runQueue({ learning: [{ id: 'new', fresh: true }], fillers: ids(8) });
+    const at = slots(run, 'new');
+    assert.deepEqual(at, [0, 3, 9], run.map((c) => c.id).join(' '));
+    assert.equal(run.length, 10, 'the run ends once it has stuck');
+  });
+  test('a miss brings it back after one call and starts its count over', () => {
+    let k = 0;
+    const run = runQueue({ learning: [{ id: 'F', fresh: true }], fillers: ids(8) }, (id) => id !== 'F' || k++ !== 1);
+    const at = slots(run, 'F');
+    assert.deepEqual(at.slice(0, 3), [0, 3, 5], 'right, missed, back after one call');
+    assert.equal(at.length, 5, '3 right after the miss');
+  });
+  test('three learning at once; the next comes in as one sticks', () => {
+    const run = runQueue({ learning: ids(5, 'n').map((id) => ({ id, fresh: true })), fillers: ids(10), n: 60 });
+    const firsts = ids(5, 'n').map((id) => slots(run, id)[0]);
+    assert.deepEqual(firsts.slice(0, 3), [0, 1, 2]);
+    const graduated = slots(run, 'n0')[2];
+    assert.ok(firsts[3] > graduated, 'the fourth waits for a place');
+    for (const id of ids(5, 'n')) assert.equal(slots(run, id).length, 3, id);
+    const fill = run.filter((c) => c.role === 'fill').length;
+    assert.ok(fill / run.length < 0.35, `known fillers ${fill} of ${run.length}`);
+  });
+  test('reviews come once; a missed one comes back until it is right twice', () => {
+    const run = runQueue({ reviews: ['r1', 'r2', 'r3'], fillers: ids(6) }, (id, i) => !(id === 'r2' && i < 3));
+    assert.equal(slots(run, 'r1').length, 1);
+    assert.equal(slots(run, 'r3').length, 1);
+    assert.equal(slots(run, 'r2').length, 3, run.map((c) => c.id).join(' '));
+  });
+  test('an answer changed later (a late Space) counts', () => {
+    const q = createQueue({ learning: [{ id: 'G', fresh: true }], fillers: ids(8), criterion: { fresh: 1, relearn: 2 } });
+    assert.equal(q.next(), 'G');
+    q.answer(true, 0);
+    assert.deepEqual(q.learned(), ['G']);
+    q.answer(false, 0); // marked missed after all
+    assert.deepEqual(q.learned(), []);
+    const next = [q.next(), q.next(), q.next()];
+    assert.ok(next.includes('G'), next.join(' '));
+  });
+  test('one that never sticks is put aside after 7 tries, so it cannot eat the run', () => {
+    const run = runQueue({ learning: [{ id: 'hard', fresh: true }, { id: 'easy', fresh: true }], fillers: ids(8) }, (id) => id !== 'hard');
+    assert.equal(slots(run, 'hard').length, 7);
+    assert.equal(slots(run, 'easy').length, 3);
+  });
+  test('after n calls nothing new comes in, but what is started finishes', () => {
+    const run = runQueue({ learning: ids(20, 'n').map((id) => ({ id, fresh: true })), fillers: ids(8), n: 12 });
+    const started = new Set(run.filter((c) => c.role === 'learn').map((c) => c.id));
+    for (const id of started) assert.equal(slots(run, id).length, 3, `${id} finished`);
+    assert.ok(run.length <= 24, `${run.length} calls`);
+  });
+}
+
+test('going again uses today\'s results: what stuck makes room for new ones at once', () => {
   const morning = buildSession({ cat, plan, settings, records: [], today: START });
   const notes = morning.blocks.find((b) => b.family === 'notes');
-  const recs = blk(START, 'notes', notes.calls.map((a) => ({ a, s: 1 })), { ex: 'note-finder' });
+  const run = runQueue({ ...notes.queue, keyOf }).map((c) => ({ a: c.id, s: 1 }));
+  const recs = blk(START, 'notes', run, { ex: 'note-finder' });
   const same = buildSession({ cat, plan, settings, records: recs, today: START });
-  assert.deepEqual(same.blocks.find((b) => b.family === 'notes').calls, notes.calls, 'the day\'s plan stays put');
+  assert.deepEqual(same.blocks.find((b) => b.family === 'notes').queue, notes.queue, 'the day\'s plan stays put');
   const again = buildSession({ cat, plan, settings, records: recs, today: START, live: true, seed: ':again1' }).blocks.find((b) => b.family === 'notes');
-  const before = new Set(notes.calls);
-  assert.ok(again.calls.some((a) => !before.has(a)), 'new notes come in');
-  const again2 = buildSession({ cat, plan, settings, records: recs, today: START, live: true, seed: ':again2' }).blocks.find((b) => b.family === 'notes');
-  assert.notDeepEqual(again2.calls, again.calls, 'each go is a fresh shuffle');
+  const before = new Set(notes.queue.learning.map((x) => x.id));
+  assert.ok(again.queue.learning.some((x) => x.fresh && !before.has(x.id)), 'new notes come in');
+  assert.ok(notes.queue.learning.every((x) => !again.queue.learning.some((y) => y.id === x.id)), 'the ones that stuck are not learning any more');
 });
 
 test('a correction (same id, higher rev) wins over the original, in any order', () => {
@@ -188,7 +251,8 @@ test('day one: capacity-limited new skills, a core of about 20 minutes, extras a
   const b = buildSession({ cat, plan, settings, records: [], today: START });
   assert.deepEqual(a.blocks.map((x) => x.calls || x.atoms), b.blocks.map((x) => x.calls || x.atoms));
   const notes = a.blocks.find((x) => x.family === 'notes');
-  assert.equal(new Set(notes.calls).size, 6, 'six notes to start');
+  assert.equal(notes.queue.learning.length, 6, 'six notes to start');
+  assert.ok(notes.queue.learning.every((x) => x.fresh));
   assert.ok(a.minutesPlanned <= 21, `core minutes ${a.minutesPlanned}`);
   assert.ok(a.blocks.filter((x) => x.core).length >= 1);
   const firstExtra = a.blocks.findIndex((x) => !x.core);
@@ -291,7 +355,9 @@ test('block times come from history once there is some', () => {
   for (let d = 0; d < 3; d++) recs.push(...blk(addDays(START, d), 'notes', [...eight, ...eight], { ex: 'note-finder', minutes: 9 }));
   const s = buildSession({ cat, plan, settings, records: recs, today: addDays(START, 3) });
   const notes = s.blocks.find((x) => x.family === 'notes');
-  assert.equal(notes.est, 9);
+  // 9 minutes for 16 calls: about 34 seconds a call, times the calls this run will likely take
+  const want = Math.round((34 / 60 + (9 / 16) * notes.calls.length) * 2) / 2;
+  assert.equal(notes.est, want);
   assert.equal(notes.estFrom, 'history');
 });
 
@@ -379,11 +445,11 @@ test('barre shapes wait for their barre drill; an OK mark opens them', () => {
   const ok = st(blk(START, 'tech:barre-E', [{ a: 'tech:barre-E', r: 'ok' }], { ex: 'drill' }));
   assert.ok(ready(gE, ok), 'an OK opens the E shape');
   assert.ok(!ready(cA, ok), 'the A shape waits for its own drill');
-  const calls = buildSession({ cat, plan, settings, records: [], today: START }).blocks.find((b) => b.family === 'chords').calls;
+  const calls = buildSession({ cat, plan, settings, records: [], today: START }).blocks.find((b) => b.family === 'chords').atoms;
   assert.ok(calls.every((id) => /5\/[56]$/.test(cat.atoms.get(id).voicing)), 'day one: power chords only');
 });
 
-console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a player who learns each skill over ~4 sessions');
+console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a player who gets each skill a bit more often each time they meet it');
 {
   const recs = [];
   const seen = new Map();
@@ -392,18 +458,27 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
     seen.set(a, k);
     return Math.min(0.97, 0.35 + k * 0.08);
   };
-  const shares = [];
+  const newCalls = []; // calls each skill got on the day it arrived, when its run reached it
+  let knownCalls = 0;
+  let learnCalls = 0;
   const lastDone = new Map(); // family -> index of the practice day it was last done
   const maxGap = new Map();
   let day = 0;
   let d = START;
   for (let i = 0; i < 28; i++, d = addDays(d, 1)) {
     if (['2026-12-24', '2026-12-25', '2026-12-31'].includes(d)) continue;
-    const s = play(recs, d, skill, 20);
-    // new + challenging material in today's core, against the day's allowed share
-    // one item for the family that waited longest may go over: allow for it
-    const slack = ((s.guaranteed?.minutes || 0) + (s.forcedMinutes || 0)) / s.minutesPlanned;
-    shares.push({ d, allowed: s.share, slack, actual: s.challengeMinutes / s.minutesPlanned, filled: s.blocks.some((b) => b.core && b.promoted) });
+    const before = replay(cat, recs);
+    play(recs, d, skill, 20);
+    for (const fam of ['notes', 'chords']) {
+      const todays = recs.filter((r) => r.k === 'obs' && r.date === d && r.fam === fam);
+      const count = new Map();
+      for (const o of todays) count.set(o.a, (count.get(o.a) || 0) + 1);
+      for (const [a, k] of count) {
+        if (!before.get(a)) newCalls.push(k);
+        if (before.get(a)?.m >= 0.85) knownCalls += k;
+        else learnCalls += k;
+      }
+    }
     day++;
     for (const f of new Set(recs.filter((r) => r.k === 'block' && r.date === d).map((r) => r.fam))) {
       if (lastDone.has(f)) maxGap.set(f, Math.max(maxGap.get(f) || 0, day - lastDone.get(f)));
@@ -418,18 +493,15 @@ console.log('\nsimulation: 4 weeks, 20 minutes a day (never the whole list), a p
   }
   const pct = (x) => `${Math.round(x * 100)}%`;
   console.log(`  week now: ${currentWeek(plan, settings, recs, d)}`);
-  console.log(`  allowed challenge share by day: ${shares.map((x) => pct(x.allowed)).join(' ')}`);
-  console.log(`  actual challenge share by day:  ${shares.map((x) => pct(x.actual) + (x.filled ? '+' : '')).join(' ')}   (+ known material ran out; core filled with challenge)`);
-  // over the share only when known material ran out and the core was filled with challenge material
-  const over = shares.filter((x) => x.actual > x.allowed + x.slack + 0.05 && !x.filled);
+  const avg = newCalls.reduce((x, y) => x + y, 0) / newCalls.length;
+  console.log(`  new notes and shapes: ${newCalls.length}, calls each on their first day: mean ${avg.toFixed(1)}, fewest ${Math.min(...newCalls)}`);
+  console.log(`  note and chord calls on skills still being learned: ${learnCalls}; on known ones (reviews and gaps): ${knownCalls}`);
   console.log(`  ${recs.length} records: ${recs.filter((r) => r.k === 'obs').length} datapoints, ${recs.filter((r) => r.k === 'block').length} blocks`);
-  test('simulation: new and challenging material stays within the day\'s share', () => assert.equal(over.length, 0, JSON.stringify(over)));
-  test('simulation: the share tightens to 20% as known material builds', () => {
-    assert.ok(shares[0].allowed > 0.9, 'day one is all new');
-    const last = shares.slice(-7);
-    const mean = last.reduce((t, x) => t + x.allowed, 0) / last.length;
-    assert.ok(mean <= 0.25, `mean of the last week ${pct(mean)}`);
+  test('simulation: a new note or shape gets at least 3 calls on the day it arrives', () => {
+    assert.ok(avg >= 3, `mean ${avg}`);
+    assert.ok(newCalls.filter((k) => k < 3).length <= newCalls.length * 0.1, `under 3: ${newCalls.filter((k) => k < 3).length} of ${newCalls.length}`);
   });
+  test('simulation: most calls go to what you are learning, not what you know', () => assert.ok(learnCalls > knownCalls, `${learnCalls} vs ${knownCalls}`));
   test('simulation: on 20 minutes a day, no family waits more than 7 practice days', () => {
     for (const f of ['notes', 'chords', 'changes', 'progs', 'tech', 'grips', 'scales']) if (maxGap.has(f)) assert.ok(maxGap.get(f) <= 7, `${f} gap ${maxGap.get(f)}`);
   });

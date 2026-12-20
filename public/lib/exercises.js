@@ -7,6 +7,7 @@
 import { transport, click, bass, beep, at, audio } from './audio.js';
 import { chordBox, fretboard, scaleDiagram, rich, rhythmGrid, linkList } from './diagrams.js';
 import * as T from './theory.js';
+import { createQueue } from './queue.js';
 
 export const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
@@ -217,9 +218,23 @@ function answerFrets(c) {
   return c.dots.filter((d) => d.string === c.string && d.cls === 'answer').map((d) => d.fret);
 }
 
-export function openCaller({ block, cat, onSave, nextCalls }) {
+// What a flashcard run did, in a line: what stuck, what's still coming.
+function runSummary(q, cat, labelOf) {
+  const name = (id) => labelOf(cat.atoms.get(id));
+  const learned = q.learned();
+  const still = q.stillLearning();
+  const parts = [];
+  if (learned.length) parts.push(`Stuck this run: ${learned.map(name).join(', ')}.`);
+  if (still.length) parts.push(`Still learning (back next time): ${still.map(name).join(', ')}.`);
+  return parts.length ? h('p', { class: 'small run-summary' }, parts.join(' ')) : null;
+}
+
+// The note finder and chord finder. A run is a flashcard session (queue.js):
+// each call is picked when it comes up, from your answers so far.
+export function openCaller({ block, cat, onSave, nextPlan }) {
   const fam = block.family;
-  let callIds = block.calls;
+  let plan = { queue: block.queue, calls: block.calls };
+  const keyOf = (id) => cat.atoms.get(id).short;
   const ov = overlay(block.title, null);
   const tempo = h('input', { type: 'number', min: 30, max: 200, inputmode: 'numeric', value: remember.get(`bpm:${fam}`, 60) });
   const beatsSel = h('select', {}, ...[2, 4, 8].map((n) => h('option', { value: n }, `${n} beats`)));
@@ -231,9 +246,11 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
   const help = h('p', { class: 'muted small ov-help' });
   const what = fam === 'notes' ? 'note' : 'root';
   const setHelp = () => {
+    const c = plan.queue.criterion;
+    const how = `About ${plan.calls.length} calls. Anything new comes back until you've got it ${c.fresh} times, anything you're still learning ${c.relearn}, close together at first and further apart as it sticks; a miss starts its count over.`;
     help.textContent = modeSel.value === 'tap'
-      ? `${callIds.length} calls. Tap the ${what} on the lit string before the count runs out. Right or wrong, it shows you, then moves on. For memorising; it counts half as much as playing it.`
-      : `${callIds.length} calls. Each one: a count to find it, then the same count showing where it is. Missed one? Press Space (or tap “Missed it”); just after a new call appears, it counts for the one before.`;
+      ? `${how} Tap the ${what} on the lit string before the count runs out. Right or wrong, it shows you, then moves on. For memorising; it counts half as much as playing it.`
+      : `${how} Each call: a count to find it, then the same count showing where it is. Missed one? Press Space (or tap “Missed it”); just after a new call appears, it counts for the one before.`;
   };
   modeSel.onchange = () => { remember.set(`mode:${fam}`, modeSel.value); setHelp(); };
   setHelp();
@@ -242,17 +259,19 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
     help, startBtn, stage);
   startBtn.onclick = run;
 
-  // after a run: save and go again (new calls from your latest results), or save and close
-  function results(reached, meta) {
+  // after a run: save and go again (a new run from your latest results), or save and close
+  function results(reached, meta, q) {
     stage.replaceChildren(resultsGrid(reached, {
       save: (obs) => { onSave(obs, meta); ov.close(); },
       again: (obs) => {
         onSave(obs, meta);
-        callIds = nextCalls?.() || callIds;
+        plan = nextPlan?.() || plan;
         setHelp();
         run();
       },
     }));
+    const sum = runSummary(q, cat, (a) => a.label);
+    if (sum) stage.prepend(sum);
   }
 
   function run() {
@@ -263,8 +282,20 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
     const n = Number(beatsSel.value) || 4;
     remember.set(`bpm:${fam}`, bpm);
     remember.set(`beats:${fam}`, n);
-    const calls = callIds.map((id) => ({ ...makeCall(cat.atoms.get(id), cat, Math.random), s: 1 }));
-    if (modeSel.value === 'tap') return runTap(calls, bpm, n);
+    const q = createQueue({ ...plan.queue, keyOf });
+    const calls = []; // grows as the run goes
+    const nextCall = () => {
+      const id = q.next();
+      if (id == null) return null;
+      const c = { ...makeCall(cat.atoms.get(id), cat, Math.random), s: 1, slot: calls.length, role: q.roleAt(calls.length) };
+      calls.push(c);
+      return c;
+    };
+    // an answer goes to the queue when the next call is picked; a later
+    // change (a late Space) goes too
+    const commit = (c) => { c.committed = true; q.answer(!!c.s, c.slot); };
+    const progress = (i) => `Call ${i + 1} · stuck ${q.learned().length}${q.left() ? ` · ${q.left()} to go` : ''}`;
+    if (modeSel.value === 'tap') return runTap({ q, calls, nextCall, commit, progress }, bpm, n);
     const runStart = Date.now();
     let cur = -1;
     let curAt = 0;
@@ -285,6 +316,7 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
       const late = phase === 'find' && cur > 0 && Date.now() - curAt < Math.min(1500, (60 / bpm) * 1000);
       const c = calls[late ? cur - 1 : cur];
       c.s = c.s ? 0 : 1;
+      if (c.committed) q.answer(!!c.s, c.slot);
       if (!late) missBtn.classList.toggle('pressed', !c.s);
       missBtn.classList.remove('flash');
       void missBtn.offsetWidth;
@@ -299,15 +331,20 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
     startBtn.onclick = stopRun;
     ov.body.classList.add('running');
 
-    const total = n + calls.length * n * 2; // count-in, then find+show per call
+    let sched = null; // the call being scheduled (picked just before it shows)
     const tr = transport(bpm, (beat, t) => {
-      if (beat >= total) {
-        at(t, finish);
-        return tr.stop();
-      }
       const b = beat - n;
-      const idx = b < 0 ? -1 : Math.floor(b / (2 * n));
       const inCall = b < 0 ? beat : b % (2 * n);
+      if (b >= 0 && inCall === 0) {
+        const prev = calls[calls.length - 1];
+        if (prev && !prev.committed) commit(prev);
+        sched = nextCall();
+        if (!sched) {
+          at(t, finish);
+          return tr.stop();
+        }
+      }
+      const c = sched;
       const showing = b >= 0 && inCall >= n;
       const beatInPhase = b < 0 ? beat : inCall % n;
       click(t, showing ? 0.5 : beatInPhase === 0 ? 2 : 1);
@@ -317,25 +354,23 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
           bigEl.textContent = String(beat + 1);
           return;
         }
-        if (idx !== cur) {
-          cur = idx;
+        if (c.slot !== cur) {
+          cur = c.slot;
           curAt = Date.now();
-          const c = calls[cur];
           c.t = curAt;
           phase = 'find';
-          phaseEl.textContent = 'Find it';
+          phaseEl.textContent = c.role === 'learn' ? 'Find it' : 'Find it (review)';
           phaseEl.className = 'phase find';
           stage.classList.remove('showing');
           bigEl.textContent = c.big;
           subEl.textContent = c.sub;
           board.replaceChildren(fretboard({ from: 0, to: 12, highlight: c.string }));
           boxEl.replaceChildren();
-          prog.textContent = `${cur + 1} / ${calls.length}`;
+          prog.textContent = progress(cur);
           missBtn.classList.toggle('pressed', !c.s);
           showTrail();
         }
         if (showing && phase !== 'show') {
-          const c = calls[cur];
           phase = 'show';
           phaseEl.textContent = `Here: ${c.answer}`;
           phaseEl.className = 'phase show';
@@ -358,22 +393,23 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
       ov.body.classList.remove('running');
       stage.classList.remove('showing');
       const reached = calls.slice(0, Math.max(0, cur + 1));
+      for (const c of reached) if (!c.committed) commit(c);
       startBtn.textContent = 'Start again';
       startBtn.onclick = run;
       if (!reached.length) {
         stage.replaceChildren(h('p', { class: 'muted' }, 'Stopped before the first call. Nothing to save.'));
         return;
       }
-      results(reached, { bpm, beats: n, start: runStart, end: runEnd });
+      results(reached, { bpm, beats: n, start: runStart, end: runEnd }, q);
     }
   }
 
   // Tap mode: tap the spot on the neck. Self-paced within the count; the
   // answer shows either way, then the next call.
-  function runTap(calls, bpm, n) {
+  function runTap({ q, calls, nextCall, commit, progress }, bpm, n) {
     const runStart = Date.now();
     const windowMs = (n * 60 * 1000) / bpm;
-    let cur = -1;
+    let c = null;
     let timer = null;
     let stopped = false;
     const bigEl = h('div', { class: 'call huge' }, '');
@@ -391,16 +427,15 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
 
     const next = () => {
       if (stopped) return;
-      cur++;
-      if (cur >= calls.length) return finish();
-      const c = calls[cur];
+      c = nextCall();
+      if (!c) return finish();
       c.t = Date.now();
-      verdict.textContent = 'Tap it';
+      verdict.textContent = c.role === 'learn' ? 'Tap it' : 'Tap it (review)';
       verdict.className = 'phase find';
       bigEl.textContent = c.big;
       subEl.textContent = c.sub;
-      prog.textContent = `${cur + 1} / ${calls.length}`;
-      trailEl.replaceChildren(trail(calls.slice(0, cur)));
+      prog.textContent = progress(c.slot);
+      trailEl.replaceChildren(trail(calls.slice(0, c.slot)));
       const fill = bar.firstChild;
       fill.style.transition = 'none';
       fill.style.width = '100%';
@@ -412,12 +447,12 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
     };
     const judge = (fret) => {
       clearTimeout(timer);
-      const c = calls[cur];
       if (!c || c.judged) return;
       c.judged = true;
       c.ms = Date.now() - c.t;
       const right = answerFrets(c);
       c.s = fret != null && right.includes(fret) ? 1 : 0;
+      commit(c);
       beep(audio().currentTime + 0.01, c.s ? 880 : 220, 0.12);
       verdict.textContent = c.s ? `Yes: ${c.answer}` : fret == null ? `Time: ${c.answer}` : `No: ${c.answer}`;
       verdict.className = `phase ${c.s ? 'show' : 'miss'}`;
@@ -434,13 +469,13 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
       ov.body.classList.remove('running');
       startBtn.textContent = 'Start again';
       startBtn.onclick = run;
-      const reached = calls.filter((c) => c.judged);
+      const reached = calls.filter((x) => x.judged);
       if (!reached.length) {
         stage.replaceChildren(h('p', { class: 'muted' }, 'Stopped before the first call. Nothing to save.'));
         return;
       }
-      const fast = reached.filter((c) => c.s).map((c) => c.ms).sort((a, b) => a - b);
-      results(reached, { bpm, beats: n, mode: 'tap', start: runStart, end: Date.now() });
+      const fast = reached.filter((x) => x.s).map((x) => x.ms).sort((x, y) => x - y);
+      results(reached, { bpm, beats: n, mode: 'tap', start: runStart, end: Date.now() }, q);
       if (fast.length) stage.prepend(h('p', { class: 'muted small' }, `Median time to tap: ${(fast[Math.floor(fast.length / 2)] / 1000).toFixed(1)} s`));
     };
     next();
@@ -449,8 +484,9 @@ export function openCaller({ block, cat, onSave, nextCalls }) {
 
 // ------------------------------------------------------------ key caller ---
 
-export function openKeyCaller({ block, cat, onSave, nextCalls }) {
-  let callIds = block.calls;
+export function openKeyCaller({ block, cat, onSave, nextPlan }) {
+  let plan = { queue: block.queue, calls: block.calls };
+  const keyOf = (id) => cat.atoms.get(id).short;
   const ov = overlay(block.title, null);
   const tempo = h('input', { type: 'number', min: 40, max: 220, inputmode: 'numeric', value: remember.get('bpm:progs', 80) });
   const bars = h('select', {}, h('option', { value: 1 }, '1 bar'), h('option', { value: 2 }, '2 bars'), h('option', { value: 4 }, '4 bars'));
@@ -463,7 +499,7 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
   ov.body.append(
     h('div', { class: 'row wrap setup-row' }, field('Tempo', tempo), field('Per chord', bars), field('Meter', meter)),
     h('div', { class: 'row wrap setup-row' }, h('label', { class: 'check' }, bassOn, ' Bass note on the changes'), h('label', { class: 'check' }, power, ' Name chords as power chords')),
-    h('p', { class: 'muted small ov-help' }, 'Each round: the hub calls a key and progression, counts you in, and plays a bass root on each change. Chord names stay hidden; come in by bar 2. Lost? Press Space (or tap “Missed it”).'),
+    h('p', { class: 'muted small ov-help' }, 'Each round: the hub calls a key and progression, counts you in, and plays a bass root on each change. Chord names stay hidden; come in by bar 2. Lost? Press Space (or tap “Missed it”). A key you miss comes back after one other round; a new key comes back until you’ve got it twice.'),
     startBtn, stage);
   startBtn.onclick = run;
   const strongFor = (bpb) => ({ 3: [0], 4: [0, 2], 5: [0, 3], 6: [0, 3] }[bpb] || [0]);
@@ -479,20 +515,30 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
     remember.set('bars:progs', per);
     const strong = strongFor(bpb);
     const passes = 2;
-    const rounds = callIds.map((id) => {
+    const q = createQueue({ ...plan.queue, keyOf });
+    const rounds = []; // grows as the run goes: each round is picked when it's next
+    const timeline = [];
+    let ended = false;
+    const addRound = () => {
+      const prev = rounds[rounds.length - 1];
+      if (prev && !prev.committed) { prev.committed = true; q.answer(!!prev.s, prev.slot); }
+      const id = q.next();
+      if (id == null) { ended = true; return; }
       const atom = cat.atoms.get(id);
       const prog = cat.progressions.get(atom.prog);
       const long = prog.steps.length > 4; // a 12-bar is already bar by bar
-      return {
-        a: id, s: 1, t: null, label: atom.label, per: long ? 1 : per, passes: long ? 1 : passes,
+      const r = {
+        a: id, s: 1, t: null, slot: rounds.length, label: atom.label, per: long ? 1 : per, passes: long ? 1 : passes,
         chords: prog.steps.map((st) => ({ r: st.r, name: T.stepChordName(atom.key, prog.mode, st, power.checked), hz: T.bassHz((atom.key + st.s) % 12) })),
       };
-    });
-    const timeline = [];
-    rounds.forEach((r, ri) => {
-      timeline.push({ type: 'count', round: ri });
-      for (let p = 0; p < r.passes; p++) r.chords.forEach((c, si) => { for (let b = 0; b < r.per; b++) timeline.push({ type: 'play', round: ri, pass: p, step: si }); });
-    });
+      rounds.push(r);
+      timeline.push({ type: 'count', round: r.slot });
+      for (let p = 0; p < r.passes; p++) r.chords.forEach((c, si) => { for (let b = 0; b < r.per; b++) timeline.push({ type: 'play', round: r.slot, pass: p, step: si }); });
+    };
+    const barAt = (i) => {
+      while (!ended && timeline.length <= i) addRound();
+      return timeline[i];
+    };
 
     const callEl = h('div', { class: 'call' }, '');
     const chordsEl = h('div', { class: 'chords' });
@@ -515,6 +561,7 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
       const late = curRound > 0 && Date.now() - roundAt < (60 / bpm) * 1000;
       const r = rounds[late ? curRound - 1 : curRound];
       r.s = r.s ? 0 : 1;
+      if (r.committed) q.answer(!!r.s, r.slot);
       if (!late) missBtn.classList.toggle('pressed', !r.s);
       missBtn.classList.remove('flash');
       void missBtn.offsetWidth;
@@ -527,7 +574,8 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
     ov.body.classList.add('running');
 
     const tr = transport(bpm, (beat, t, spb) => {
-      const bar = timeline[Math.floor(beat / bpb)];
+      const bar = barAt(Math.floor(beat / bpb));
+      const nextBar = barAt(Math.floor(beat / bpb) + 1); // picks the next round a bar early, to show it
       const b = beat % bpb;
       if (!bar) {
         at(t, finish);
@@ -547,13 +595,12 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
           chordsEl.replaceChildren(...r.chords.map((c) => h('div', { class: 'chord' }, h('div', { class: 'num' }, c.r), h('div', { class: 'name' }, c.name))));
           missBtn.classList.toggle('pressed', !r.s);
         }
-        const nextBar = timeline[Math.floor(beat / bpb) + 1];
         nextEl.textContent = nextBar && nextBar.round !== bar.round ? `Next: ${rounds[nextBar.round].label}` : '';
         if (bar.type === 'count') {
-          metaEl.textContent = `Round ${bar.round + 1}/${rounds.length} · count-in ${b + 1}`;
+          metaEl.textContent = `Round ${bar.round + 1} · count-in ${b + 1}`;
           [...chordsEl.children].forEach((e) => e.classList.remove('now'));
         } else {
-          metaEl.textContent = `Round ${bar.round + 1}/${rounds.length} · pass ${bar.pass + 1}/${rounds[bar.round].passes}`;
+          metaEl.textContent = `Round ${bar.round + 1} · pass ${bar.pass + 1}/${rounds[bar.round].passes}`;
           [...chordsEl.children].forEach((e, j) => e.classList.toggle('now', j === bar.step));
         }
       });
@@ -579,8 +626,10 @@ export function openKeyCaller({ block, cat, onSave, nextCalls }) {
       const meta = { bpm, bars: per, start: runStart, end: runEnd };
       stage.replaceChildren(resultsGrid(reached, {
         save: (obs) => { onSave(obs, meta); ov.close(); },
-        again: (obs) => { onSave(obs, meta); callIds = nextCalls?.() || callIds; run(); },
+        again: (obs) => { onSave(obs, meta); plan = nextPlan?.() || plan; run(); },
       }));
+      const sum = runSummary(q, cat, (a) => T.pretty(a.short));
+      if (sum) stage.prepend(sum);
     }
   }
 }
